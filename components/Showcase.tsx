@@ -188,11 +188,13 @@ export function EventShowcase({
     >
       <div className="section-heading">
         <div>
-          <h2>{compact ? "Catering for every occasion" : "Event showcase"}</h2>
+          <h2>
+            {compact ? "Catering for every occasion" : "Catering showcase"}
+          </h2>
           <p className="muted">
             {compact
-              ? "Explore wedding receptions, corporate functions and open houses."
-              : "Explore how catering can be planned for celebrations and large-scale gatherings."}
+              ? "Food service for wedding receptions, corporate functions and open houses."
+              : "Discover examples of our food service for celebrations and large gatherings."}
           </p>
         </div>
         {compact && (
@@ -216,14 +218,14 @@ export function EventShowcase({
         <div className="panel empty">
           <ImageIcon />
           <h3>No events published yet</h3>
-          <p>Browse the menu to start planning your event.</p>
+          <p>Browse our dishes for your occasion.</p>
         </div>
       )}
       {!compact && (
         <div className="showcase-cta">
           <div>
-            <h2>Plan your own gathering</h2>
-            <p>Explore menus and choose a package for your occasion.</p>
+            <h2>Choose food for your gathering</h2>
+            <p>Select your dishes and order the quantities you need.</p>
           </div>
           <button className="primary" onClick={() => go("shop")}>
             Explore menu <ArrowRight size={17} />

@@ -3106,3 +3106,289 @@ footer {
     transition: none !important;
   }
 }
+
+/* Catering operations */
+.operations {
+  display: grid;
+  gap: 20px;
+}
+.ops-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.ops-metrics > div {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+}
+.ops-metrics small {
+  color: #465647;
+  font-weight: 650;
+}
+.ops-metrics strong {
+  font-size: clamp(20px, 3vw, 30px);
+  line-height: 1.2;
+  font-weight: 750;
+  color: #183b2b;
+  overflow-wrap: anywhere;
+}
+.ops-metrics span {
+  font-size: 12px;
+  color: #526255;
+}
+.ops-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.ops-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.ops-calendar h3,
+.ops-bookings h3 {
+  margin: 0;
+}
+.ops-icon {
+  padding: 8px !important;
+  min-width: 36px;
+  display: inline-flex;
+  justify-content: center;
+}
+.ops-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 20px;
+}
+.ops-weekday {
+  text-align: center;
+  font-size: 11px;
+  color: #4d5d50;
+  font-weight: 700;
+  padding: 5px 0;
+}
+.ops-day {
+  border: 1px solid #dce4dc;
+  border-radius: 9px;
+  min-height: 58px;
+  background: #f7f9f5;
+  color: #253e30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 6px;
+  gap: 4px;
+  cursor: pointer;
+  text-align: left;
+}
+.ops-day:hover {
+  border-color: #38694e;
+  background: #eaf1e9;
+}
+.ops-day span {
+  color: #385c43;
+  font-size: 10px;
+  font-weight: 700;
+}
+.ops-day.today {
+  border: 2px solid #326548;
+}
+.ops-day.active {
+  color: #fff;
+  background: #24513b;
+  border-color: #24513b;
+}
+.ops-day.active span {
+  color: #e6f0e6;
+}
+.ops-day.full:not(.active) {
+  background: #fff0d6;
+  border-color: #d7a954;
+}
+.ops-booking-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 15px;
+  max-height: 420px;
+  overflow: auto;
+}
+.ops-booking {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #dce4dc;
+  border-radius: 10px;
+  color: #203a2b;
+  background: #fff;
+  cursor: pointer;
+}
+.ops-booking > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.ops-booking small {
+  color: #546258;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ops-booking.selected,
+.ops-booking:hover {
+  border-color: #326548;
+  background: #edf3ea;
+}
+.ops-capacity {
+  margin-top: 15px;
+  font-size: 13px;
+}
+.ops-capacity progress {
+  width: 100%;
+  margin-top: 6px;
+  accent-color: #24513b;
+}
+.job-editor h2 {
+  margin: 6px 0;
+}
+.job-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 16px;
+}
+.job-columns > section {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.job-columns h3,
+.job-costing h3 {
+  margin: 0;
+}
+.job-checklist {
+  display: grid;
+  gap: 8px;
+}
+.job-checklist label,
+.job-worker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #e0e6df;
+  padding: 10px;
+  border-radius: 8px;
+}
+.job-checklist input,
+.job-worker input,
+.job-purchases input[type="checkbox"] {
+  width: 18px !important;
+  height: 18px;
+  accent-color: #24513b;
+  flex-shrink: 0;
+}
+.job-purchases,
+.recipe-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.job-purchases > div {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+}
+.recipe-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(70px, 0.6fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.job-purchases input,
+.recipe-list input,
+.recipe-list select,
+.job-cost-grid input {
+  min-width: 0;
+  width: 100%;
+}
+.ops-warning {
+  background: #fff3dc;
+  border: 1px solid #ead3a3;
+  color: #64430e;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.job-costing {
+  border-top: 1px solid #dce4dc;
+  margin-top: 25px;
+  padding-top: 20px;
+}
+.job-cost-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.job-cost-grid > b {
+  font-size: 12px;
+  color: #526255;
+}
+.job-cost-row {
+  display: contents;
+}
+.cost-summary {
+  background: #f0f5ee;
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 16px;
+}
+.cost-summary strong {
+  font-size: 21px;
+}
+@media (max-width: 1050px) {
+  .ops-layout,
+  .job-columns {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .ops-metrics {
+    grid-template-columns: 1fr;
+  }
+  .ops-calendar-grid {
+    gap: 3px;
+  }
+  .ops-day {
+    min-height: 45px;
+    padding: 5px 3px;
+  }
+  .ops-day span {
+    font-size: 9px;
+  }
+  .job-cost-grid {
+    gap: 5px;
+  }
+  .job-cost-grid input {
+    padding: 7px 5px;
+  }
+  .recipe-list > div {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(
+        54px,
+        0.5fr
+      ) auto;
+    gap: 4px;
+  }
+  .job-purchases > div {
+    grid-template-columns: 18px minmax(0, 1fr) minmax(0, 0.8fr) auto;
+    gap: 4px;
+  }
+}

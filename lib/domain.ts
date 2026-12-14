@@ -41,6 +41,14 @@ const menuPhotos: Record<string, string> = {
   m5: "limau",
   m6: "celebration",
 };
+const legacyShowcaseDescriptions: Record<string, string> = {
+  "event-wedding":
+    "A full-service banquet concept with a Malaysian buffet, coordinated serving stations and a thoughtfully arranged dining experience.",
+  "event-corporate":
+    "A seamless lunch service concept for a busy conference, with efficient buffet stations, freshly prepared mains and refreshments.",
+  "event-raya":
+    "An outdoor festive gathering concept with traditional Malaysian dishes, multiple serving stations and a comfortable covered dining area.",
+};
 export const demoEvents: ShowcaseEvent[] = [
   {
     id: "event-wedding",
@@ -49,7 +57,7 @@ export const demoEvents: ShowcaseEvent[] = [
     location: "Kuala Lumpur",
     guests: 350,
     description:
-      "A full-service banquet concept with a Malaysian buffet, coordinated serving stations and a thoughtfully arranged dining experience.",
+      "Example wedding catering featuring freshly prepared Malaysian dishes served buffet-style for guests.",
     photo: "wedding",
     active: true,
     illustrative: true,
@@ -61,7 +69,7 @@ export const demoEvents: ShowcaseEvent[] = [
     location: "Petaling Jaya",
     guests: 220,
     description:
-      "A seamless lunch service concept for a busy conference, with efficient buffet stations, freshly prepared mains and refreshments.",
+      "Example conference lunch catering with freshly prepared mains and refreshments for attendees.",
     photo: "corporate",
     active: true,
     illustrative: true,
@@ -73,7 +81,7 @@ export const demoEvents: ShowcaseEvent[] = [
     location: "Shah Alam",
     guests: 500,
     description:
-      "An outdoor festive gathering concept with traditional Malaysian dishes, multiple serving stations and a comfortable covered dining area.",
+      "Example open-house catering featuring traditional Malaysian dishes and refreshments for guests.",
     photo: "raya",
     active: true,
     illustrative: true,
@@ -104,7 +112,7 @@ export type Order = {
   method: string;
   note: string;
   status: string;
-  items: { name: string; qty: number; price: number }[];
+  items: { name: string; qty: number; price: number; menuId?: string }[];
   total: number;
 };
 export type Entry = {
@@ -215,10 +223,77 @@ export type Settings = {
   minPax: number;
   capacity: number;
 };
+export const jobSteps = [
+  "Ingredients ready",
+  "Food prepared",
+  "Packed for delivery",
+  "Catering handed over",
+] as const;
+export const costKinds = [
+  "Ingredients",
+  "Labour",
+  "Transport",
+  "Packaging",
+  "Other",
+] as const;
+export type CateringJob = {
+  orderId: string;
+  deadline: string;
+  notes: string;
+  workerIds: string[];
+  checklist: string[];
+  costs: {
+    kind: (typeof costKinds)[number];
+    estimate: number;
+    actual: number | null;
+  }[];
+  purchases: { id: string; item: string; quantity: string; done: boolean }[];
+};
+export type Recipe = {
+  menuId: string;
+  ingredients: { name: string; unit: string; quantity: number }[];
+};
+export function emptyJob(orderId: string): CateringJob {
+  return {
+    orderId,
+    deadline: "",
+    notes: "",
+    workerIds: [],
+    checklist: [],
+    costs: costKinds.map((kind) => ({ kind, estimate: 0, actual: null })),
+    purchases: [],
+  };
+}
+export function ingredientRequirements(state: State, order: Order) {
+  const totals = new Map<
+    string,
+    { name: string; unit: string; quantity: number }
+  >();
+  const missing: string[] = [];
+  for (const item of order.items) {
+    const matching = state.menus.filter((m) => m.name === item.name);
+    const menuId =
+      item.menuId ?? (matching.length === 1 ? matching[0].id : undefined);
+    const recipe = state.recipes.find((r) => r.menuId === menuId);
+    if (!recipe?.ingredients.length) {
+      missing.push(item.name);
+      continue;
+    }
+    for (const ing of recipe.ingredients) {
+      const key = `${ing.name.trim().toLowerCase()}|${ing.unit.toLowerCase()}`;
+      const existing = totals.get(key);
+      if (existing) existing.quantity += ing.quantity * item.qty;
+      else totals.set(key, { ...ing, quantity: ing.quantity * item.qty });
+    }
+  }
+  return { ingredients: [...totals.values()], missing };
+}
 export type State = {
   menus: Menu[];
   events: ShowcaseEvent[];
   orders: Order[];
+  jobs: CateringJob[];
+  recipes: Recipe[];
   entries: Entry[];
   bills: Bill[];
   suppliers: Supplier[];
@@ -296,6 +371,8 @@ export const initial: State = {
   ],
   events: structuredClone(demoEvents),
   orders: [],
+  jobs: [],
+  recipes: [],
   entries: [],
   bills: [],
   suppliers: [],
@@ -378,6 +455,16 @@ export function normalizeState(value: State): State {
   s.suppliers ??= [];
   s.workers ??= [];
   s.events ??= structuredClone(demoEvents);
+  s.jobs ??= [];
+  s.recipes ??= [];
+  // Refresh only untouched demo descriptions; never overwrite admin content.
+  for (const event of s.events) {
+    const prior = legacyShowcaseDescriptions[event.id];
+    if (event.illustrative && event.description === prior)
+      event.description = demoEvents.find(
+        (e) => e.id === event.id,
+      )!.description;
+  }
   for (const m of s.menus)
     if (!m.photo && menuPhotos[m.id]) m.photo = menuPhotos[m.id];
   s.entries ??= [];
@@ -541,7 +628,7 @@ export function place(s: State, input: unknown, id: string, token: string) {
   const items = v.items.map((i) => {
     const m = s.menus.find((m) => m.id === i.id && m.active);
     if (!m) throw Error("A selected menu is unavailable.");
-    return { name: m.name, price: m.price, qty: i.qty };
+    return { name: m.name, price: m.price, qty: i.qty, menuId: m.id };
   });
   const total = items.reduce((a, i) => a + i.price * i.qty, 0);
   if (!Number.isSafeInteger(total) || total > 100000000)
@@ -608,6 +695,68 @@ export function mutate(s: State, action: string, data: unknown) {
         receipt: p.receipt,
       });
     o.status = "Confirmed";
+  } else if (action === "save_job") {
+    const job = z
+      .object({
+        orderId: text,
+        deadline: z.string().regex(/^(|([01]\d|2[0-3]):[0-5]\d)$/),
+        notes: z.string().max(2000),
+        workerIds: z.array(text).max(100),
+        checklist: z.array(z.enum(jobSteps)).max(jobSteps.length),
+        costs: z
+          .array(
+            z.object({
+              kind: z.enum(costKinds),
+              estimate: nonnegative,
+              actual: nonnegative.nullable(),
+            }),
+          )
+          .max(costKinds.length),
+        purchases: z
+          .array(
+            z.object({
+              id: text,
+              item: text,
+              quantity: text,
+              done: z.boolean(),
+            }),
+          )
+          .max(50),
+      })
+      .parse(v);
+    if (!s.orders.some((o) => o.id === job.orderId))
+      throw Error("Order not found.");
+    if (job.workerIds.some((id) => !s.workers.some((w) => w.id === id)))
+      throw Error("A selected worker no longer exists.");
+    if (
+      new Set(job.workerIds).size !== job.workerIds.length ||
+      new Set(job.costs.map((c) => c.kind)).size !== job.costs.length ||
+      new Set(job.purchases.map((p) => p.id)).size !== job.purchases.length ||
+      new Set(job.checklist).size !== job.checklist.length
+    )
+      throw Error("Duplicate job details.");
+    s.jobs = [...s.jobs.filter((j) => j.orderId !== job.orderId), job];
+  } else if (action === "save_recipe") {
+    const recipe = z
+      .object({
+        menuId: text,
+        ingredients: z
+          .array(
+            z.object({
+              name: text,
+              unit: z.enum(["kg", "g", "L", "ml", "pcs", "pack"]),
+              quantity: z.number().positive().max(100000),
+            }),
+          )
+          .max(40),
+      })
+      .parse(v);
+    if (!s.menus.some((m) => m.id === recipe.menuId))
+      throw Error("Menu item not found.");
+    s.recipes = [
+      ...s.recipes.filter((r) => r.menuId !== recipe.menuId),
+      recipe,
+    ];
   } else if (action === "menu") {
     const m = z
       .object({

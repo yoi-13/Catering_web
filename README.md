@@ -95,3 +95,12 @@ Confirmation applies only to pending orders and requires money received unless t
 - Admin **Menus** allows selection of a demo photo or upload of an image. **Event showcase** lets admins create/edit event details, select or upload an image, and publish/hide each entry; custom uploaded imagery can be designated as illustrative or actual.
 - Existing Supabase JSON state is normalized on read to add demo event records and default menu photography only when absent. No SQL migration or credential change is needed. Existing orders and pricing are preserved.
 - Gallery uploads remain in the private documents bucket. Public image requests are served only for images referenced by published items or events; private receipts are not valid gallery images. Local demo mode supports selecting the built-in photos, but not uploading new images.
+
+## V1.3 - Catering operations
+
+- Catering-only positioning and an individual-dish ordering experience. Legacy catalogue entries are retained for compatibility; no package templates are introduced.
+- The private admin Catering operations page shows a monthly service calendar with daily capacity, preparation and purchasing checklists, staff assignments with same-date conflict notices, and estimates/actual direct cost amounts per order. Customer orders, status transitions and cash accounting remain independent.
+- Set ingredient quantities per serving in Ingredient recipes. Each order uses its quantities to estimate purchasing requirements. Older orders without a menu ID match only an unambiguous existing dish name; missing recipes are flagged. Requirements reflect current recipes, not stock balances or historical recipe snapshots. No automatic inventory deductions or financial entries are made.
+- New JSON fields are additive; no database migration or credential change required. The old app ignores these fields. Back up the Supabase state before any production rollback if new operational records must be retained. Reverting the application does not rewind the database.
+- Rollback reference: Git tag `v1.2-before-operations` (commit `1f4967a`). Publish the tag as well as the branch. In Vercel, redeploy the last V1.2 deployment or use a normal Git revert of the V1.3 commit; do not force-reset shared history.
+- Limitations: direct contribution is not net profit; cost values are manually entered, payroll and finance are not auto-posted, staffing conflict notices are date-based rather than shift-based, and ingredient estimates do not track inventory on hand.

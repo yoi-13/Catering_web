@@ -7,6 +7,8 @@ import {
   paid,
   monthlyReport,
   normalizeState,
+  emptyJob,
+  ingredientRequirements,
   type State,
 } from "../lib/domain";
 const data = () => ({
@@ -366,4 +368,72 @@ test("showcase and menu reject private receipt paths as public photography", () 
   });
   assert.deepEqual(s.events[0].image, publicImage);
   assert.equal(s.events[0].illustrative, false);
+});
+
+test("legacy data gains private operations arrays without changing orders", () => {
+  const s = setup();
+  const old = JSON.parse(JSON.stringify(s));
+  delete old.jobs;
+  delete old.recipes;
+  const restored = normalizeState(old);
+  assert.deepEqual(restored.jobs, []);
+  assert.deepEqual(restored.recipes, []);
+  assert.deepEqual(restored.orders, s.orders);
+});
+test("job planning is independent from customer orders and ledger", () => {
+  const s = setup();
+  const snapshot = structuredClone(s.orders[0]);
+  const job = emptyJob("order-1");
+  job.checklist = ["Ingredients ready"];
+  job.costs[0].estimate = 5000;
+  job.costs[0].actual = 4500;
+  job.purchases = [{ id: "p1", item: "Chicken", quantity: "4 kg", done: true }];
+  mutate(s, "save_job", job);
+  assert.deepEqual(s.jobs[0], job);
+  assert.deepEqual(s.orders[0], snapshot);
+  assert.equal(s.entries.length, 0);
+  mutate(s, "save_job", { ...job, notes: "Updated" });
+  assert.equal(s.jobs.length, 1);
+  assert.equal(s.jobs[0].notes, "Updated");
+  assert.throws(() =>
+    mutate(s, "save_job", { ...job, workerIds: ["missing"] }),
+  );
+  assert.throws(() => mutate(s, "save_job", { ...job, orderId: "missing" }));
+  assert.throws(() =>
+    mutate(s, "save_job", {
+      ...job,
+      costs: [{ kind: "Ingredients", estimate: -5, actual: null }],
+    }),
+  );
+});
+test("recipe planning multiplies servings, retains identity after menu rename and flags gaps", () => {
+  const s = setup();
+  assert.deepEqual(ingredientRequirements(s, s.orders[0]).missing, [
+    s.orders[0].items[0].name,
+  ]);
+  mutate(s, "save_recipe", {
+    menuId: "m1",
+    ingredients: [
+      { name: "Rice", unit: "g", quantity: 150 },
+      { name: "rice", unit: "g", quantity: 25 },
+    ],
+  });
+  assert.equal(
+    ingredientRequirements(s, s.orders[0]).ingredients[0].quantity,
+    1750,
+  );
+  mutate(s, "menu", { ...s.menus[0], name: "Renamed dish" });
+  assert.equal(
+    ingredientRequirements(s, s.orders[0]).ingredients[0].quantity,
+    1750,
+  );
+  assert.throws(() =>
+    mutate(s, "save_recipe", { menuId: "missing", ingredients: [] }),
+  );
+  assert.throws(() =>
+    mutate(s, "save_recipe", {
+      menuId: "m1",
+      ingredients: [{ name: "Rice", unit: "moon", quantity: 1 }],
+    }),
+  );
 });

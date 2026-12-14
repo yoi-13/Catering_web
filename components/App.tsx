@@ -8,6 +8,7 @@ import {
   PayrollWorkspace,
 } from "./Accounting";
 import { Reports } from "./Reports";
+import Operations from "./Operations";
 import { EventShowcase, ShowcaseManager, PhotoPicker } from "./Showcase";
 import type { Attachment } from "@/lib/domain";
 import {
@@ -72,7 +73,8 @@ const nav = [
   ["Payroll", Users],
   ["Reports", Download],
   ["Settings", Settings],
-  ["Event showcase", CalendarDays],
+  ["Catering showcase", CalendarDays],
+  ["Catering operations", CalendarDays],
 ] as const;
 export default function App({ connected }: { connected: boolean }) {
   const [confirmOrder, setConfirmOrder] = useState<Order | null>(null);
@@ -82,6 +84,7 @@ export default function App({ connected }: { connected: boolean }) {
   const [ready, setReady] = useState(false);
   const [view, setView] = useState("shop");
   const [section, setSection] = useState("Overview");
+  const [jobOrder, setJobOrder] = useState("");
   const [signed, setSigned] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [category, setCategory] = useState("All");
@@ -227,7 +230,9 @@ export default function App({ connected }: { connected: boolean }) {
     );
   const shopItems = items.filter(
     (m) =>
-      (category === "All" || m.category === category) &&
+      (category === "All" ||
+        m.category === category ||
+        (category === "Mains" && m.category === "Packages")) &&
       (m.name + " " + m.description)
         .toLowerCase()
         .includes(shopQuery.trim().toLowerCase()),
@@ -305,7 +310,7 @@ export default function App({ connected }: { connected: boolean }) {
         </p>
         <div className="detail-grid">
           <div>
-            <small>EVENT</small>
+            <small>DELIVERY</small>
             <b>
               {o.date} at {o.time}
             </b>
@@ -406,11 +411,13 @@ export default function App({ connected }: { connected: boolean }) {
     );
   return (
     <>
-      <div className="demo-strip">
-        {connected
-          ? "CONNECTED WORKSPACE · Supabase storage"
-          : "EXPERIMENTAL DEMO · Data stays in this browser · No real payments are processed"}
-      </div>
+      {(view === "admin" || view === "login") && (
+        <div className="demo-strip">
+          {connected
+            ? "CONNECTED WORKSPACE · Supabase storage"
+            : "EXPERIMENTAL DEMO · Data stays in this browser · No real payments are processed"}
+        </div>
+      )}
       {confirmOrder && (
         <ConfirmPayment
           order={confirmOrder}
@@ -458,7 +465,10 @@ export default function App({ connected }: { connected: boolean }) {
               className={mobileNav ? "workspace-nav is-open" : "workspace-nav"}
             >
               {[
-                { label: "Workspace", links: [...nav.slice(0, 3), nav[8]] },
+                {
+                  label: "Workspace",
+                  links: [nav[0], nav[1], nav[9], nav[2], nav[8]],
+                },
                 { label: "Business", links: nav.slice(3, 7) },
                 { label: "Preferences", links: nav.slice(7, 8) },
               ].map(({ label, links }) => (
@@ -530,11 +540,13 @@ export default function App({ connected }: { connected: boolean }) {
                           Orders:
                             "Review requests, confirm payments and track preparation.",
                           Menus:
-                            "Manage dishes and packages customers can order.",
+                            "Manage dishes customers can order individually.",
                           Finances:
                             "Track money received, refunds and business expenses.",
-                          "Event showcase":
-                            "Publish event examples, photos and details on your public website.",
+                          "Catering showcase":
+                            "Publish examples of food service at different occasions.",
+                          "Catering operations":
+                            "Plan kitchen preparation, purchasing, staff and direct job costs.",
                           Suppliers: "Manage invoices and supplier payments.",
                           Payroll:
                             "Manage worker profiles and salary payments.",
@@ -610,7 +622,7 @@ export default function App({ connected }: { connected: boolean }) {
                             !["Cancelled", "Completed"].includes(o.status),
                         ).length,
                       )}
-                      hint="Pending and active events"
+                      hint="Pending and active bookings"
                     />
                   </div>
                   <div className="overview-grid">
@@ -629,6 +641,24 @@ export default function App({ connected }: { connected: boolean }) {
                         <span>
                           <b>{pendingOrders.length} pending orders</b>
                           <small>Review requests and confirm payment</small>
+                        </span>
+                        <ArrowRight size={18} />
+                      </button>
+                      <button
+                        className="task-row"
+                        onClick={() => {
+                          setJobOrder("");
+                          navigate("Catering operations");
+                        }}
+                      >
+                        <span className="task-icon">
+                          <CalendarDays size={20} />
+                        </span>
+                        <span>
+                          <b>{upcomingOrders.length} upcoming catering jobs</b>
+                          <small>
+                            View calendar, preparation and purchasing
+                          </small>
                         </span>
                         <ArrowRight size={18} />
                       </button>
@@ -699,7 +729,7 @@ export default function App({ connected }: { connected: boolean }) {
                         ))}
                       {!upcomingOrders.length && (
                         <Empty
-                          title="No upcoming events"
+                          title="No upcoming catering jobs"
                           text="New bookings will appear here."
                         />
                       )}
@@ -734,6 +764,17 @@ export default function App({ connected }: { connected: boolean }) {
                     </div>
                   </div>
                 </>
+              )}
+              {section === "Catering operations" && (
+                <Operations
+                  key={jobOrder}
+                  state={state}
+                  busy={busy}
+                  change={change}
+                  run={run}
+                  initialOrder={jobOrder}
+                  openOrders={() => navigate("Orders")}
+                />
               )}
               {section === "Orders" && (
                 <>
@@ -861,17 +902,32 @@ export default function App({ connected }: { connected: boolean }) {
                                   : "Mark " + status.toLowerCase()}
                             </button>
                           ))}
-                          <button
-                            className="text-button"
-                            onClick={() => {
-                              navigate("Finances");
-                              setEntryKind("payment");
-                              setEntryOrder(o.id);
-                              setEntryOpen(true);
-                            }}
-                          >
-                            Record payment →
-                          </button>
+                          {o.status !== "Cancelled" && (
+                            <button
+                              className="secondary"
+                              onClick={() => {
+                                setJobOrder(o.id);
+                                navigate("Catering operations");
+                              }}
+                            >
+                              Open catering job <ArrowRight size={15} />
+                            </button>
+                          )}
+                          {o.status !== "Cancelled" &&
+                            o.status !== "Pending" &&
+                            o.total > paid(state, o.id) && (
+                              <button
+                                className="text-button"
+                                onClick={() => {
+                                  navigate("Finances");
+                                  setEntryKind("payment");
+                                  setEntryOrder(o.id);
+                                  setEntryOpen(true);
+                                }}
+                              >
+                                Record payment →
+                              </button>
+                            )}
                         </div>
                       </div>
                     ))}
@@ -961,7 +1017,9 @@ export default function App({ connected }: { connected: boolean }) {
                         >
                           {["Packages", "Mains", "Desserts", "Drinks"].map(
                             (x) => (
-                              <option key={x}>{x}</option>
+                              <option key={x} value={x}>
+                                {x === "Packages" ? "Meal dishes (legacy)" : x}
+                              </option>
                             ),
                           )}
                         </select>
@@ -991,7 +1049,9 @@ export default function App({ connected }: { connected: boolean }) {
                           alt={m.name}
                         />
                         <div>
-                          <small className="eyebrow">{m.category}</small>
+                          <small className="eyebrow">
+                            {m.category === "Packages" ? "Mains" : m.category}
+                          </small>
                           <h3>{m.name}</h3>
                           <p className="muted">{m.description}</p>
                           <div className="row between">
@@ -1010,7 +1070,7 @@ export default function App({ connected }: { connected: boolean }) {
                   </div>
                 </>
               )}
-              {section === "Event showcase" && (
+              {section === "Catering showcase" && (
                 <ShowcaseManager
                   events={state.events}
                   connected={connected}
@@ -1394,7 +1454,7 @@ export default function App({ connected }: { connected: boolean }) {
                 className={view === "events" ? "active" : ""}
                 onClick={() => go("events")}
               >
-                Events
+                Catering showcase
               </button>
               <button
                 className={view === "track" ? "active" : ""}
@@ -1431,8 +1491,8 @@ export default function App({ connected }: { connected: boolean }) {
                     </h1>
                     <p>
                       Thoughtfully prepared catering for weddings, corporate
-                      events and celebrations. Choose your menu and plan your
-                      event in one place.
+                      events and celebrations. Pick the dishes and quantities
+                      you need, and tell us when and where to deliver your food.
                     </p>
                     <div className="row wrap">
                       <button
@@ -1449,7 +1509,7 @@ export default function App({ connected }: { connected: boolean }) {
                         className="hero-link"
                         onClick={() => go("events")}
                       >
-                        View events <ArrowUpRight size={16} />
+                        Catering showcase <ArrowUpRight size={16} />
                       </button>
                     </div>
                     <div className="hero-requirements">
@@ -1473,25 +1533,23 @@ export default function App({ connected }: { connected: boolean }) {
                       <Search size={18} />
                       <input
                         aria-label="Search menu"
-                        placeholder="Search dishes or packages"
+                        placeholder="Search dishes"
                         value={shopQuery}
                         onChange={(e) => setShopQuery(e.target.value)}
                       />
                     </label>
                   </div>
                   <div className="tabs">
-                    {["All", "Packages", "Mains", "Desserts", "Drinks"].map(
-                      (c) => (
-                        <button
-                          className={category === c ? "selected" : ""}
-                          aria-pressed={category === c}
-                          key={c}
-                          onClick={() => setCategory(c)}
-                        >
-                          {c === "All" ? "All items" : c}
-                        </button>
-                      ),
-                    )}
+                    {["All", "Mains", "Desserts", "Drinks"].map((c) => (
+                      <button
+                        className={category === c ? "selected" : ""}
+                        aria-pressed={category === c}
+                        key={c}
+                        onClick={() => setCategory(c)}
+                      >
+                        {c === "All" ? "All items" : c}
+                      </button>
+                    ))}
                   </div>
                   <div className="menu-grid">
                     {shopItems.map((m) => (
@@ -1502,7 +1560,9 @@ export default function App({ connected }: { connected: boolean }) {
                             alt={`${m.name} — illustrative serving suggestion`}
                             loading="lazy"
                           />
-                          <small>{m.category}</small>
+                          <small>
+                            {m.category === "Packages" ? "Mains" : m.category}
+                          </small>
                         </div>
                         <div className="food-body">
                           <h3>{m.name}</h3>
@@ -1622,11 +1682,11 @@ export default function App({ connected }: { connected: boolean }) {
                         <Field label="Full name" name="name" />
                         <Field label="Phone number" name="phone" type="tel" />
                       </div>
-                      <Field label="Event / delivery address" name="address" />
+                      <Field label="Delivery address" name="address" />
                       <h3>02 · The gathering</h3>
                       <div className="three-col">
                         <Field
-                          label="Event date"
+                          label="Catering date"
                           name="date"
                           type="date"
                           min={new Date(
@@ -1648,7 +1708,7 @@ export default function App({ connected }: { connected: boolean }) {
                         />
                       </div>
                       <label>
-                        Dietary requests / event notes
+                        Dietary requests / delivery notes
                         <textarea
                           name="note"
                           placeholder="Let us know what would make your gathering special."
