@@ -9,12 +9,11 @@ import {
 } from "./Accounting";
 import { Reports } from "./Reports";
 import Operations from "./Operations";
+import OrdersWorkspace from "./OrdersWorkspace";
 import { EventShowcase, ShowcaseManager, PhotoPicker } from "./Showcase";
 import type { Attachment } from "@/lib/domain";
 import {
   ArrowUpRight,
-  ChevronDown,
-  ChevronUp,
   ArrowRight,
   Plus,
   Minus,
@@ -97,9 +96,7 @@ export default function App({ connected }: { connected: boolean }) {
   );
   const [edit, setEdit] = useState<Menu | null>(null);
   const [menuUploading, setMenuUploading] = useState(false);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("All");
-  const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+  const [orderInitialStatus, setOrderInitialStatus] = useState("All");
   const [entryOpen, setEntryOpen] = useState(false);
   const [entryKind, setEntryKind] = useState("payment");
   const [entryOrder, setEntryOrder] = useState("");
@@ -208,8 +205,7 @@ export default function App({ connected }: { connected: boolean }) {
     setMobileNav(false);
     setNotice("");
     if (name === "Orders") {
-      setFilter("All");
-      setQuery("");
+      setOrderInitialStatus("All");
     }
     window.scrollTo({ top: 0, behavior: "instant" });
   };
@@ -217,19 +213,6 @@ export default function App({ connected }: { connected: boolean }) {
   const upcomingOrders = state.orders.filter(
     (o) => o.date >= today() && !["Cancelled", "Completed"].includes(o.status),
   );
-  const filteredOrders = state.orders
-    .filter(
-      (o) =>
-        (filter === "All" || o.status === filter) &&
-        (o.name + " " + o.id)
-          .toLowerCase()
-          .includes(query.trim().toLowerCase()),
-    )
-    .sort(
-      (a, b) =>
-        Number(b.status === "Pending") - Number(a.status === "Pending") ||
-        a.date.localeCompare(b.date),
-    );
   const shopItems = items.filter(
     (m) =>
       (category === "All" ||
@@ -634,7 +617,7 @@ export default function App({ connected }: { connected: boolean }) {
                         className="task-row"
                         onClick={() => {
                           navigate("Orders");
-                          setFilter("Pending");
+                          setOrderInitialStatus("Pending");
                         }}
                       >
                         <span className="task-icon">
@@ -779,287 +762,27 @@ export default function App({ connected }: { connected: boolean }) {
                 />
               )}
               {section === "Orders" && (
-                <>
-                  <div className="toolbar">
-                    <label className="search">
-                      <Search size={17} />
-                      <input
-                        aria-label="Search orders"
-                        placeholder="Search customer or reference"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                      />
-                    </label>
-                  </div>
-                  <div className="status-filters" aria-label="Filter orders">
-                    {[
-                      "All",
-                      "Pending",
-                      "Confirmed",
-                      "Preparing",
-                      "Completed",
-                      "Cancelled",
-                    ].map((status) => (
-                      <button
-                        key={status}
-                        aria-pressed={filter === status}
-                        className={filter === status ? "selected" : ""}
-                        onClick={() => setFilter(status)}
-                      >
-                        {status}{" "}
-                        <span>
-                          {status === "All"
-                            ? state.orders.length
-                            : state.orders.filter((o) => o.status === status)
-                                .length}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                  {filteredOrders.length > 0 && (
-                    <div className="profile-list order-list">
-                      <div
-                        className="profile-list-header profile-row-layout order-row-layout"
-                        aria-hidden="true"
-                      >
-                        <span>Customer / Reference</span>
-                        <span>Service date</span>
-                        <span>Status</span>
-                        <span>Order value</span>
-                        <span>Actions</span>
-                      </div>
-                      <div role="list" aria-label="Customer orders">
-                        {filteredOrders.map((o) => {
-                          const expanded = expandedOrder === o.id;
-                          const balance = o.total - paid(state, o.id);
-                          const next = (
-                            {
-                              Pending: "Confirmed",
-                              Confirmed: "Preparing",
-                              Preparing: "Completed",
-                            } as Record<string, string>
-                          )[o.status];
-                          const method =
-                            (
-                              {
-                                transfer: "Bank transfer",
-                                qr: "QR payment",
-                                cash: "Cash",
-                              } as Record<string, string>
-                            )[o.method] || o.method;
-                          return (
-                            <article
-                              className={`profile-list-item${expanded ? " expanded" : ""}`}
-                              role="listitem"
-                              key={o.id}
-                            >
-                              <div className="profile-row-layout profile-list-row order-row-layout">
-                                <div className="profile-identity order-identity">
-                                  <h3>{o.name}</h3>
-                                  <p className="muted">
-                                    #{o.id.slice(0, 8).toUpperCase()}
-                                  </p>
-                                </div>
-                                <div className="profile-list-value order-service">
-                                  <small className="profile-mobile-label">
-                                    Service date
-                                  </small>
-                                  <strong>{o.date}</strong>
-                                  <small>
-                                    {o.time} · {o.pax} guests
-                                  </small>
-                                </div>
-                                <div className="order-row-status">
-                                  {badge(o.status)}
-                                </div>
-                                <div className="profile-list-value order-row-payment">
-                                  <small className="profile-mobile-label">
-                                    Order value
-                                  </small>
-                                  <strong>{money(o.total)}</strong>
-                                  <small
-                                    className={
-                                      balance > 0 && o.status !== "Cancelled"
-                                        ? "order-balance-due"
-                                        : ""
-                                    }
-                                  >
-                                    Balance {money(balance)}
-                                  </small>
-                                </div>
-                                <div className="profile-list-actions order-row-actions">
-                                  {next && (
-                                    <button
-                                      className="primary"
-                                      disabled={busy}
-                                      onClick={() =>
-                                        run(() =>
-                                          next === "Confirmed"
-                                            ? Promise.resolve(
-                                                setConfirmOrder(o),
-                                              )
-                                            : change("status", {
-                                                id: o.id,
-                                                status: next,
-                                              }),
-                                        )
-                                      }
-                                    >
-                                      {next === "Confirmed"
-                                        ? "Confirm order"
-                                        : next === "Preparing"
-                                          ? "Start prep"
-                                          : "Complete"}
-                                    </button>
-                                  )}
-                                  <button
-                                    className="secondary"
-                                    aria-expanded={expanded}
-                                    aria-controls={`order-details-${o.id}`}
-                                    onClick={() =>
-                                      setExpandedOrder(expanded ? null : o.id)
-                                    }
-                                  >
-                                    {expanded ? "Hide details" : "View details"}
-                                    {expanded ? (
-                                      <ChevronUp size={16} />
-                                    ) : (
-                                      <ChevronDown size={16} />
-                                    )}
-                                  </button>
-                                </div>
-                              </div>
-                              {expanded && (
-                                <div
-                                  className="profile-detail order-list-detail"
-                                  id={`order-details-${o.id}`}
-                                >
-                                  <div className="order-detail-columns">
-                                    <section>
-                                      <h4>Customer & delivery</h4>
-                                      <dl className="order-detail-info">
-                                        <div>
-                                          <dt>Phone</dt>
-                                          <dd>{o.phone}</dd>
-                                        </div>
-                                        <div>
-                                          <dt>Delivery address</dt>
-                                          <dd>{o.address}</dd>
-                                        </div>
-                                        <div>
-                                          <dt>Payment method</dt>
-                                          <dd>{method}</dd>
-                                        </div>
-                                        {o.note && (
-                                          <div>
-                                            <dt>Order notes</dt>
-                                            <dd>{o.note}</dd>
-                                          </div>
-                                        )}
-                                      </dl>
-                                    </section>
-                                    <section>
-                                      <h4>Ordered dishes</h4>
-                                      <div className="line-items">
-                                        {o.items.map((i, n) => (
-                                          <div key={n}>
-                                            <span>
-                                              {i.qty} × {i.name}
-                                            </span>
-                                            <b>{money(i.qty * i.price)}</b>
-                                          </div>
-                                        ))}
-                                      </div>
-                                      <div className="order-detail-totals">
-                                        <div>
-                                          <span>Order total</span>
-                                          <b>{money(o.total)}</b>
-                                        </div>
-                                        <div>
-                                          <span>Received less refunds</span>
-                                          <b>{money(paid(state, o.id))}</b>
-                                        </div>
-                                        <div>
-                                          <span>Balance</span>
-                                          <b>{money(balance)}</b>
-                                        </div>
-                                      </div>
-                                    </section>
-                                  </div>
-                                  <div className="order-detail-actions">
-                                    {o.status !== "Cancelled" && (
-                                      <button
-                                        className="secondary"
-                                        onClick={() => {
-                                          setJobOrder(o.id);
-                                          navigate("Catering operations");
-                                        }}
-                                      >
-                                        Open catering job{" "}
-                                        <ArrowRight size={15} />
-                                      </button>
-                                    )}
-                                    {o.status !== "Cancelled" &&
-                                      o.status !== "Pending" &&
-                                      balance > 0 && (
-                                        <button
-                                          className="primary"
-                                          onClick={() => {
-                                            navigate("Finances");
-                                            setEntryKind("payment");
-                                            setEntryOrder(o.id);
-                                            setEntryOpen(true);
-                                          }}
-                                        >
-                                          Record payment{" "}
-                                          <ArrowRight size={15} />
-                                        </button>
-                                      )}
-                                    {next && (
-                                      <button
-                                        className="danger-button order-cancel"
-                                        disabled={busy}
-                                        onClick={() => {
-                                          if (
-                                            window.confirm(
-                                              `Cancel order #${o.id.slice(0, 8).toUpperCase()} for ${o.name}?`,
-                                            )
-                                          )
-                                            run(() =>
-                                              change("status", {
-                                                id: o.id,
-                                                status: "Cancelled",
-                                              }),
-                                            );
-                                        }}
-                                      >
-                                        Cancel order
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              )}
-                            </article>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                  {!filteredOrders.length && (
-                    <Empty
-                      title={
-                        state.orders.length
-                          ? "No matching orders"
-                          : "No orders yet"
-                      }
-                      text={
-                        state.orders.length
-                          ? "Try another status or search term."
-                          : "Your customer orders will appear here."
-                      }
-                    />
-                  )}
-                </>
+                <OrdersWorkspace
+                  key={orderInitialStatus}
+                  state={state}
+                  busy={busy}
+                  notice={notice}
+                  initialStatus={orderInitialStatus}
+                  onConfirm={setConfirmOrder}
+                  onStatus={(o, status) =>
+                    run(() => change("status", { id: o.id, status }))
+                  }
+                  onJob={(o) => {
+                    setJobOrder(o.id);
+                    navigate("Catering operations");
+                  }}
+                  onPayment={(o) => {
+                    navigate("Finances");
+                    setEntryKind("payment");
+                    setEntryOrder(o.id);
+                    setEntryOpen(true);
+                  }}
+                />
               )}
               {section === "Menus" && (
                 <>
