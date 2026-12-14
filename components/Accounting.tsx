@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   type Attachment,
   type State,
@@ -1028,25 +1029,38 @@ export function SupplierWorkspace(props: WorkspaceProps) {
           </div>
         </form>
       )}
-      <div className="profile-grid">
-        {state.suppliers.map((supplier) => (
-          <SupplierCard
-            key={supplier.id}
-            supplier={supplier}
-            expanded={open === supplier.id}
-            setExpanded={() =>
-              setOpen(open === supplier.id ? null : supplier.id)
-            }
-            {...props}
-          />
-        ))}
-      </div>
+      {state.suppliers.length > 0 && (
+        <div className="profile-list">
+          <div
+            className="profile-list-header profile-row-layout"
+            aria-hidden="true"
+          >
+            <span>Supplier</span>
+            <span>Outstanding</span>
+            <span>Purchases</span>
+            <span>Actions</span>
+          </div>
+          <div role="list" aria-label="Suppliers">
+            {state.suppliers.map((supplier) => (
+              <SupplierCard
+                key={supplier.id}
+                supplier={supplier}
+                expanded={open === supplier.id}
+                setExpanded={() =>
+                  setOpen(open === supplier.id ? null : supplier.id)
+                }
+                {...props}
+              />
+            ))}
+          </div>
+        </div>
+      )}
       {!state.suppliers.length && (
         <div className="panel empty">
           <h3>No suppliers yet</h3>
           <p>
-            Add each supplier once. Their transactions will stay grouped on one
-            card.
+            Add each supplier once. Their transactions will stay grouped in one
+            profile.
           </p>
         </div>
       )}
@@ -1078,55 +1092,74 @@ function SupplierCard({
     0,
   );
   return (
-    <article className="panel profile-card">
-      <div className="profile-heading">
-        <div>
-          <p className="eyebrow">SUPPLIER</p>
+    <article
+      className={`profile-list-item${expanded ? " expanded" : ""}`}
+      role="listitem"
+    >
+      <div className="profile-row-layout profile-list-row">
+        <div className="profile-identity">
           <h3>{supplier.name}</h3>
           <p className="muted">{supplier.contact || "No contact saved"}</p>
         </div>
-        <div className="profile-total">
-          <small>OUTSTANDING</small>
+        <div className="profile-list-value">
+          <small className="profile-mobile-label">Outstanding</small>
           <strong>{money(due)}</strong>
         </div>
-      </div>
-      <div className="profile-metrics">
-        <span>
-          <b>{supplier.transactions.length}</b> transactions
-        </span>
-        <span>
-          <b>
+        <div className="profile-list-value">
+          <small className="profile-mobile-label">Purchases</small>
+          <strong>
             {money(supplier.transactions.reduce((n, t) => n + t.amount, 0))}
-          </b>{" "}
-          purchased
-        </span>
-      </div>
-      <div className="row">
-        <button className="secondary" onClick={setExpanded}>
-          {expanded ? "Close records" : "View records"}
-        </button>
-        <button
-          className="text-button"
-          onClick={() => {
-            if (!expanded) setExpanded();
-            setAdding(true);
-          }}
-        >
-          + Add transaction
-        </button>
-        <DangerButton
-          onClick={() => {
-            if (confirm(`Delete ${supplier.name} and all linked transactions?`))
-              run(() =>
-                change("delete_supplier", { id: supplier.id, confirmed: true }),
-              );
-          }}
-        >
-          Delete supplier
-        </DangerButton>
+          </strong>
+          <small>
+            {supplier.transactions.length}{" "}
+            {supplier.transactions.length === 1
+              ? "transaction"
+              : "transactions"}
+          </small>
+        </div>
+        <div className="profile-list-actions">
+          <button
+            className="primary"
+            onClick={() => {
+              if (!expanded) setExpanded();
+              setAdding(true);
+            }}
+          >
+            Add transaction
+          </button>
+          <button
+            className="secondary"
+            aria-expanded={expanded}
+            aria-controls={`supplier-records-${supplier.id}`}
+            onClick={setExpanded}
+          >
+            {expanded ? "Close records" : "View records"}
+            {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+        </div>
       </div>
       {expanded && (
-        <div className="profile-detail">
+        <div className="profile-detail" id={`supplier-records-${supplier.id}`}>
+          <div className="profile-detail-heading">
+            <h4>Supplier records</h4>
+            <DangerButton
+              onClick={() => {
+                if (
+                  confirm(
+                    `Delete ${supplier.name} and all linked transactions?`,
+                  )
+                )
+                  run(() =>
+                    change("delete_supplier", {
+                      id: supplier.id,
+                      confirmed: true,
+                    }),
+                  );
+              }}
+            >
+              Delete supplier
+            </DangerButton>
+          </div>
           {adding && (
             <form
               className="record-form"
@@ -1562,11 +1595,24 @@ export function PayrollWorkspace(props: WorkspaceProps) {
           </div>
         </form>
       )}
-      <div className="profile-grid">
-        {state.workers.map((worker) => (
-          <WorkerCard key={worker.id} worker={worker} {...props} />
-        ))}
-      </div>
+      {state.workers.length > 0 && (
+        <div className="profile-list">
+          <div
+            className="profile-list-header profile-row-layout"
+            aria-hidden="true"
+          >
+            <span>Worker</span>
+            <span>Preset rate</span>
+            <span>Payroll paid</span>
+            <span>Actions</span>
+          </div>
+          <div role="list" aria-label="Workers">
+            {state.workers.map((worker) => (
+              <WorkerCard key={worker.id} worker={worker} {...props} />
+            ))}
+          </div>
+        </div>
+      )}
       {!state.workers.length && (
         <div className="panel empty">
           <h3>No workers yet</h3>
@@ -1593,56 +1639,85 @@ function WorkerCard({
     [receipt, setReceipt] = useState<Attachment>();
   const month = today().slice(0, 7);
   return (
-    <article className="panel profile-card">
-      <div className="profile-heading">
-        <div>
-          <p className="eyebrow">{worker.workerType.toUpperCase()}</p>
+    <article
+      className={`profile-list-item${expanded ? " expanded" : ""}`}
+      role="listitem"
+    >
+      <div className="profile-row-layout profile-list-row">
+        <div className="profile-identity">
           <h3>{worker.name}</h3>
-          <p className="muted">
-            {worker.contact || worker.notes || "No contact saved"}
-          </p>
+          <div className="profile-identity-meta">
+            <span className="profile-type">
+              {worker.workerType === "permanent" ? "Permanent" : "Part-time"}
+            </span>
+            <span className="muted">
+              {worker.contact || worker.notes || "No contact saved"}
+            </span>
+          </div>
         </div>
-        <div className="profile-total">
-          <small>PRESET {worker.basis.toUpperCase()}</small>
+        <div className="profile-list-value">
+          <small className="profile-mobile-label">Preset rate</small>
           <strong>{money(worker.defaultRate)}</strong>
+          <small>
+            {worker.basis === "monthly"
+              ? "Per month"
+              : worker.basis === "daily"
+                ? "Per day"
+                : worker.basis === "hourly"
+                  ? "Per hour"
+                  : "Per job"}
+          </small>
         </div>
-      </div>
-      <div className="profile-metrics">
-        <span>
-          <b>{worker.payments.length}</b> pay runs
-        </span>
-        <span>
-          <b>{money(worker.payments.reduce((n, p) => n + p.amount, 0))}</b> paid
-        </span>
-      </div>
-      <div className="row">
-        <button
-          className="primary"
-          onClick={() => {
-            setExpanded(true);
-            setPaying(true);
-          }}
-        >
-          Record pay
-        </button>
-        <button className="secondary" onClick={() => setExpanded((x) => !x)}>
-          {expanded ? "Close history" : "View history"}
-        </button>
-        <DangerButton
-          onClick={() => {
-            if (
-              confirm(`Delete ${worker.name} and all linked payroll records?`)
-            )
-              run(() =>
-                change("delete_worker", { id: worker.id, confirmed: true }),
-              );
-          }}
-        >
-          Delete worker
-        </DangerButton>
+        <div className="profile-list-value">
+          <small className="profile-mobile-label">Payroll paid</small>
+          <strong>
+            {money(worker.payments.reduce((n, p) => n + p.amount, 0))}
+          </strong>
+          <small>
+            {worker.payments.length}{" "}
+            {worker.payments.length === 1 ? "pay run" : "pay runs"}
+          </small>
+        </div>
+        <div className="profile-list-actions">
+          <button
+            className="primary"
+            onClick={() => {
+              setExpanded(true);
+              setPaying(true);
+            }}
+          >
+            Record pay
+          </button>
+          <button
+            className="secondary"
+            aria-expanded={expanded}
+            aria-controls={`worker-records-${worker.id}`}
+            onClick={() => setExpanded((x) => !x)}
+          >
+            {expanded ? "Close history" : "View history"}
+            {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+        </div>
       </div>
       {expanded && (
-        <div className="profile-detail">
+        <div className="profile-detail" id={`worker-records-${worker.id}`}>
+          <div className="profile-detail-heading">
+            <h4>Payroll history</h4>
+            <DangerButton
+              onClick={() => {
+                if (
+                  confirm(
+                    `Delete ${worker.name} and all linked payroll records?`,
+                  )
+                )
+                  run(() =>
+                    change("delete_worker", { id: worker.id, confirmed: true }),
+                  );
+              }}
+            >
+              Delete worker
+            </DangerButton>
+          </div>
           {paying && (
             <form
               className="record-form"
