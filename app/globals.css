@@ -4508,3 +4508,291 @@ button > svg,
     break-inside: avoid;
   }
 }
+
+/* V1.4.1: contextual payment recording and balance preview. */
+.finance-order-selector {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+  padding-bottom: 4px;
+}
+.context-payment {
+  min-width: 0;
+  display: grid;
+  gap: 17px;
+  align-items: start;
+}
+.context-payment-info,
+.payment-context-info,
+.payment-context-action,
+.payment-context-history {
+  min-width: 0;
+}
+.payment-context-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: start;
+  flex-wrap: wrap;
+}
+.payment-context-heading h3,
+.payment-context-history h3,
+.contextual-payment-form h3 {
+  margin: 0 0 5px;
+  font-size: 17px;
+}
+.payment-context-heading p {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.payment-context-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.payment-context-totals > div {
+  min-width: 0;
+  border: 1px solid var(--line);
+  padding: 11px 10px;
+  border-radius: 8px;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  background: #f7f9f6;
+}
+.payment-context-totals small {
+  color: #4c6255;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.payment-context-totals strong {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(14px, 2vw, 20px);
+  overflow-wrap: anywhere;
+}
+.payment-context-totals .payment-context-due {
+  background: #e8f1e6;
+  border-color: #b9cdb9;
+  color: #123f34;
+}
+.payment-context-info > p {
+  margin: 7px 0 0;
+}
+.payment-context-latest {
+  margin-top: 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.payment-context-latest h4,
+.payment-preview h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  letter-spacing: normal;
+}
+.payment-context-latest p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.payment-context-latest .payment-context-ledger-row {
+  border: 0;
+  padding: 3px 0;
+}
+.payment-context-ledger-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  padding: 12px 0;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.payment-context-ledger-row > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.payment-context-ledger-row b {
+  font-size: 13px;
+}
+.payment-context-ledger-row small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.payment-context-ledger-row strong {
+  color: #1c623b;
+  text-align: right;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  max-width: 45%;
+  overflow-wrap: anywhere;
+}
+.payment-context-ledger-row strong.refund-amount {
+  color: #99513b;
+}
+.payment-context-history > p {
+  margin: 5px 0;
+}
+.payment-context-history .row {
+  align-items: baseline;
+}
+.payment-context-history .row > span {
+  font-size: 12px;
+}
+.payment-context-history .payment-context-ledger-row:last-child {
+  border-bottom: 0;
+}
+.payment-context-message {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f4f7f2;
+  margin: 0;
+  color: #45604d;
+  font-size: 13px;
+}
+.contextual-payment-form {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #f9fbf8;
+  min-width: 0;
+}
+.contextual-payment-form > p.muted {
+  margin: 5px 0 12px;
+}
+.contextual-payment-form label {
+  margin-bottom: 12px;
+}
+.payment-amount-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+.payment-amount-row label {
+  margin: 0;
+  min-width: 0;
+}
+.payment-amount-row button {
+  min-height: 44px;
+  font-size: 12px;
+  padding: 8px 10px;
+  white-space: normal;
+}
+.payment-attachment {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+  padding: 9px 11px;
+  margin: 8px 0 12px;
+}
+.payment-attachment summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green);
+}
+.payment-attachment .upload-box {
+  margin: 9px 0 0;
+  padding: 11px;
+}
+.payment-preview {
+  background: #eaf2e8;
+  border: 1px solid #bbceba;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+  display: grid;
+  gap: 6px;
+}
+.payment-preview > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13px;
+  gap: 12px;
+}
+.payment-preview b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.payment-preview .preview-final {
+  border-top: 1px solid #bbceba;
+  padding-top: 8px;
+  font-weight: 700;
+  color: #123f34;
+  font-size: 15px;
+}
+.contextual-payment-form .form-error {
+  margin: 5px 0 12px;
+}
+.payment-saved {
+  color: #265b3d;
+  background: #e5f1e7;
+  border-radius: 7px;
+  padding: 10px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.context-payment-finance {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.context-payment-finance .payment-context-info {
+  grid-column: 1;
+  grid-row: 1;
+}
+.context-payment-finance .payment-context-action {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.context-payment-finance .payment-context-history {
+  grid-column: 1;
+  grid-row: 2;
+}
+.context-payment-drawer {
+  padding-bottom: 8px;
+}
+.context-payment-drawer .payment-context-action > button {
+  width: 100%;
+}
+@media (max-width: 1050px) {
+  .context-payment-finance {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .context-payment-finance .payment-context-info,
+  .context-payment-finance .payment-context-action,
+  .context-payment-finance .payment-context-history {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+@media (max-width: 480px) {
+  .payment-context-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .payment-context-totals .payment-context-due {
+    grid-column: 1/-1;
+  }
+  .payment-amount-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .payment-amount-row button {
+    justify-self: start;
+  }
+  .contextual-payment-form {
+    padding: 11px;
+  }
+}
+.context-payment-finance {
+  grid-template-rows: max-content 1fr;
+}
+@media (max-width: 1050px) {
+  .context-payment-finance {
+    grid-template-rows: auto;
+  }
+}

@@ -10,6 +10,8 @@ import {
 import { Reports } from "./Reports";
 import Operations from "./Operations";
 import OrdersWorkspace from "./OrdersWorkspace";
+import CustomerPaymentPanel from "./CustomerPaymentPanel";
+import { orderRows, malaysiaDay } from "@/lib/order-workspace";
 import { EventShowcase, ShowcaseManager, PhotoPicker } from "./Showcase";
 import type { Attachment } from "@/lib/domain";
 import {
@@ -44,6 +46,7 @@ import {
   photoUrl,
   type State,
   type Order,
+  type Entry,
   type Menu,
 } from "@/lib/domain";
 const KEY = "gather-v1-demo";
@@ -124,6 +127,7 @@ export default function App({ connected }: { connected: boolean }) {
       throw Error(data.error);
     }
     setState((s) => (admin ? data : { ...s, ...data }));
+    return data;
   }
   useEffect(() => {
     (async () => {
@@ -180,6 +184,32 @@ export default function App({ connected }: { connected: boolean }) {
     }
     setNotice("Saved successfully.");
   }
+  async function recordCustomerEntry(entry: Entry): Promise<boolean> {
+    let saved = false;
+    await run(async () => {
+      try {
+        await change("entry", entry);
+        saved = true;
+      } catch (error) {
+        // A lost response may hide a successful save. Re-read the ledger before retrying.
+        if (connected) {
+          try {
+            const latest = (await refresh(true)) as State;
+            if (latest.entries.some((e) => e.id === entry.id)) {
+              saved = true;
+              setNotice("Saved successfully.");
+              return;
+            }
+          } catch {
+            /* Retain the original failure; a retry uses the same entry ID. */
+          }
+        }
+        throw error;
+      }
+    });
+    return saved;
+  }
+  const selectedFinanceOrder = state.orders.find((o) => o.id === entryOrder);
   const items = state.menus.filter((m) => m.active);
   const count = items.reduce((a, m) => a + (cart[m.id] || 0), 0);
   const total = items.reduce((a, m) => a + m.price * (cart[m.id] || 0), 0);
@@ -776,12 +806,8 @@ export default function App({ connected }: { connected: boolean }) {
                     setJobOrder(o.id);
                     navigate("Catering operations");
                   }}
-                  onPayment={(o) => {
-                    navigate("Finances");
-                    setEntryKind("payment");
-                    setEntryOrder(o.id);
-                    setEntryOpen(true);
-                  }}
+                  connected={connected}
+                  onPayment={recordCustomerEntry}
                 />
               )}
               {section === "Menus" && (
@@ -973,36 +999,20 @@ export default function App({ connected }: { connected: boolean }) {
                     </button>
                   </div>
                   {entryOpen && (
-                    <form
-                      className="panel transaction-form"
-                      onSubmit={(e) => {
-                        const f = form(e);
-                        const el = e.currentTarget;
-                        run(async () => {
-                          await change("entry", {
-                            ...f,
-                            orderId: entryKind === "expense" ? "" : entryOrder,
-                            id: uid(),
-                            amount: Math.round(Number(f.amount) * 100),
-                          });
-                          el.reset();
-                          setEntryOpen(false);
-                          setEntryOrder("");
-                        });
-                      }}
-                    >
+                    <div className="panel transaction-form">
                       <h3>Record a transaction</h3>
                       <p className="muted small">
-                        Record payments only after checking your bank or
-                        collecting cash. Records are retained; use refunds to
-                        reverse customer payments.
+                        Record only verified money received, returned or spent.
+                        Selecting a customer order shows its full payment
+                        history.
                       </p>
-                      <div className="three-col">
+                      <div className="finance-order-selector two-col">
                         <label>
                           Type
                           <select
                             name="kind"
                             value={entryKind}
+                            disabled={busy}
                             onChange={(e) => setEntryKind(e.target.value)}
                           >
                             <option value="payment">Customer payment</option>
@@ -1015,65 +1025,107 @@ export default function App({ connected }: { connected: boolean }) {
                             Customer order
                             <select
                               name="orderId"
-                              required
                               value={entryOrder}
+                              disabled={busy}
                               onChange={(e) => setEntryOrder(e.target.value)}
                             >
                               <option value="">Choose order</option>
-                              {state.orders.map((o) => (
-                                <option key={o.id} value={o.id}>
-                                  {o.id.slice(0, 8)} · {o.name} ·{" "}
-                                  {money(o.total - paid(state, o.id))} due
-                                </option>
-                              ))}
+                              {orderRows(state, malaysiaDay()).map((row) => {
+                                const o = row.order;
+                                return (
+                                  <option key={o.id} value={o.id}>
+                                    {o.name} · #{o.id.slice(0, 8).toUpperCase()}{" "}
+                                    ·{" "}
+                                    {entryKind === "refund"
+                                      ? `${money(row.received)} received`
+                                      : o.status === "Cancelled"
+                                        ? "Cancelled"
+                                        : `${money(row.balance)} due`}
+                                  </option>
+                                );
+                              })}
                             </select>
                           </label>
                         )}
-                        <Field
-                          label="Amount (RM)"
-                          name="amount"
-                          type="number"
-                          min="0.01"
-                          step="0.01"
-                        />
-                        <Field
-                          label="Date"
-                          name="date"
-                          type="date"
-                          value={today()}
-                        />
-                        <label>
-                          {entryKind === "expense"
-                            ? "Expense category"
-                            : "Payment method"}
-                          <select name="category" key={entryKind}>
-                            {(entryKind === "expense"
-                              ? [
+                      </div>
+                      {entryKind === "expense" ? (
+                        <form
+                          onSubmit={(e) => {
+                            const f = form(e);
+                            const el = e.currentTarget;
+                            run(async () => {
+                              await change("entry", {
+                                ...f,
+                                kind: "expense",
+                                orderId: "",
+                                id: uid(),
+                                amount: Math.round(Number(f.amount) * 100),
+                              });
+                              el.reset();
+                              setEntryOpen(false);
+                              setEntryOrder("");
+                            });
+                          }}
+                        >
+                          <div className="three-col">
+                            <Field
+                              label="Amount (RM)"
+                              name="amount"
+                              type="number"
+                              min="0.01"
+                              step="0.01"
+                            />
+                            <Field
+                              label="Date"
+                              name="date"
+                              type="date"
+                              value={today()}
+                            />
+                            <label>
+                              Expense category
+                              <select name="category">
+                                {[
                                   "Ingredients",
                                   "Transport",
                                   "Utilities",
                                   "Other",
-                                ]
-                              : ["Bank transfer", "QR payment", "Cash", "Other"]
-                            ).map((x) => (
-                              <option key={x}>{x}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <Field
-                          label="Bank / receipt reference"
-                          name="reference"
-                          required={false}
+                                ].map((x) => (
+                                  <option key={x}>{x}</option>
+                                ))}
+                              </select>
+                            </label>
+                            <Field
+                              label="Bank / receipt reference"
+                              name="reference"
+                              required={false}
+                            />
+                          </div>
+                          <label>
+                            Notes
+                            <textarea name="note" />
+                          </label>
+                          <button className="primary" disabled={busy}>
+                            <Plus size={16} /> Save expense
+                          </button>
+                        </form>
+                      ) : selectedFinanceOrder ? (
+                        <CustomerPaymentPanel
+                          key={`${selectedFinanceOrder.id}-${entryKind}`}
+                          order={selectedFinanceOrder}
+                          state={state}
+                          kind={entryKind === "refund" ? "refund" : "payment"}
+                          connected={connected}
+                          busy={busy}
+                          submit={recordCustomerEntry}
+                          layout="finance"
                         />
-                      </div>
-                      <label>
-                        Notes
-                        <textarea name="note" />
-                      </label>
-                      <button className="primary" disabled={busy}>
-                        <Plus size={17} /> Save transaction
-                      </button>
-                    </form>
+                      ) : (
+                        <p className="payment-context-message">
+                          Select a customer order to review its balance and
+                          transactions before recording a {entryKind}.
+                        </p>
+                      )}
+                    </div>
                   )}
                   <div className="panel table-wrap">
                     <h3>Transaction history</h3>

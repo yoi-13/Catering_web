@@ -12,7 +12,13 @@ import {
   CalendarDays,
   ClipboardList,
 } from "lucide-react";
-import { money, jobSteps, type Order, type State } from "@/lib/domain";
+import {
+  money,
+  jobSteps,
+  type Order,
+  type State,
+  type Entry,
+} from "@/lib/domain";
 import {
   defaults,
   filterRows,
@@ -27,7 +33,7 @@ import {
   type OrderSort,
   type DateFilter,
 } from "@/lib/order-workspace";
-import { ReceiptLink } from "./Accounting";
+import CustomerPaymentPanel from "./CustomerPaymentPanel";
 
 type Props = {
   state: State;
@@ -37,7 +43,8 @@ type Props = {
   onConfirm: (o: Order) => void;
   onStatus: (o: Order, status: string) => Promise<void>;
   onJob: (o: Order) => void;
-  onPayment: (o: Order) => void;
+  connected: boolean;
+  onPayment: (entry: Entry) => Promise<boolean>;
 };
 const dateText = (date: string) =>
   new Date(date + "T12:00:00Z").toLocaleDateString("en-MY", {
@@ -46,13 +53,6 @@ const dateText = (date: string) =>
     year: "numeric",
     timeZone: "UTC",
   });
-const methodName = (method: string) =>
-  (
-    ({ transfer: "Bank transfer", qr: "QR payment", cash: "Cash" }) as Record<
-      string,
-      string
-    >
-  )[method] || method;
 const ref = (o: Order) => `#${o.id.slice(0, 8).toUpperCase()}`;
 const nextStatus = (o: Order) =>
   (
@@ -95,6 +95,7 @@ export default function OrdersWorkspace({
   onConfirm,
   onStatus,
   onJob,
+  connected,
   onPayment,
 }: Props) {
   const [filters, setFilters] = useState<OrderFilters>({
@@ -556,10 +557,8 @@ export default function OrdersWorkspace({
               setActiveId(null);
               onJob(o);
             }}
-            onPayment={(o) => {
-              setActiveId(null);
-              onPayment(o);
-            }}
+            connected={connected}
+            onPayment={onPayment}
           />
         )}
       </div>
@@ -631,19 +630,14 @@ function OrderDrawer({
   onConfirm,
   onStatus,
   onJob,
+  connected,
   onPayment,
 }: Omit<Props, "initialStatus"> & { row: OrderRow; close: () => void }) {
   const o = row.order,
     next = nextStatus(o),
     dialog = useRef<HTMLDialogElement>(null);
   const [tab, setTab] = useState("details");
-  const job = state.jobs.find((j) => j.orderId === o.id),
-    entries = state.entries
-      .filter(
-        (e) =>
-          e.orderId === o.id && (e.kind === "payment" || e.kind === "refund"),
-      )
-      .sort((a, b) => b.date.localeCompare(a.date));
+  const job = state.jobs.find((j) => j.orderId === o.id);
   useEffect(() => {
     const d = dialog.current;
     if (!d) return;
@@ -774,70 +768,15 @@ function OrderDrawer({
           </>
         )}
         {tab === "payments" && (
-          <>
-            <section>
-              <h3>Payment summary</h3>
-              <dl className="order-detail-info">
-                <div>
-                  <dt>Preferred method</dt>
-                  <dd>{methodName(o.method)}</dd>
-                </div>
-                <div>
-                  <dt>Order total</dt>
-                  <dd>{money(o.total)}</dd>
-                </div>
-                <div>
-                  <dt>Net received</dt>
-                  <dd>{money(row.received)}</dd>
-                </div>
-                <div>
-                  <dt>Outstanding</dt>
-                  <dd>
-                    {o.status === "Cancelled"
-                      ? "Not due — cancelled"
-                      : money(row.balance)}
-                  </dd>
-                </div>
-              </dl>
-              {o.status !== "Cancelled" &&
-                o.status !== "Pending" &&
-                row.balance > 0 && (
-                  <button
-                    className="primary top-space"
-                    disabled={busy}
-                    onClick={() => onPayment(o)}
-                  >
-                    Record payment <ArrowRight size={16} />
-                  </button>
-                )}
-            </section>
-            <section>
-              <h3>Transaction history</h3>
-              {entries.length ? (
-                entries.map((e) => (
-                  <div className="order-ledger-row" key={e.id}>
-                    <div>
-                      <b>
-                        {e.kind === "refund" ? "Refund" : "Payment"} ·{" "}
-                        {dateText(e.date)}
-                      </b>
-                      <small>
-                        {e.category}
-                        {e.reference ? ` · ${e.reference}` : ""}
-                      </small>
-                      <ReceiptLink file={e.receipt} />
-                    </div>
-                    <strong>
-                      {e.kind === "refund" ? "−" : "+"}
-                      {money(e.amount)}
-                    </strong>
-                  </div>
-                ))
-              ) : (
-                <p className="muted">No verified transactions recorded.</p>
-              )}
-            </section>
-          </>
+          <CustomerPaymentPanel
+            state={state}
+            order={o}
+            kind="payment"
+            connected={connected}
+            busy={busy}
+            submit={onPayment}
+            layout="drawer"
+          />
         )}
         {tab === "job" && (
           <section>
