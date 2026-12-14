@@ -1108,7 +1108,7 @@ function SupplierCard({
         <button
           className="text-button"
           onClick={() => {
-            setExpanded();
+            if (!expanded) setExpanded();
             setAdding(true);
           }}
         >

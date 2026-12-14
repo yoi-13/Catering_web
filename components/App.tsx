@@ -90,6 +90,12 @@ export default function App({ connected }: { connected: boolean }) {
   const [edit, setEdit] = useState<Menu | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
+  const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+  const [entryOpen, setEntryOpen] = useState(false);
+  const [entryKind, setEntryKind] = useState("payment");
+  const [entryOrder, setEntryOrder] = useState("");
+  const [mobileNav, setMobileNav] = useState(false);
+  const [shopQuery, setShopQuery] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   async function api(action: string, data: unknown) {
@@ -168,7 +174,7 @@ export default function App({ connected }: { connected: boolean }) {
     setNotice("Saved successfully.");
   }
   const items = state.menus.filter((m) => m.active);
-  const count = Object.values(cart).reduce((a, b) => a + b, 0);
+  const count = items.reduce((a, m) => a + (cart[m.id] || 0), 0);
   const total = items.reduce((a, m) => a + m.price * (cart[m.id] || 0), 0);
   const qty = (id: string, n: number) =>
     setCart((c) => ({
@@ -179,7 +185,43 @@ export default function App({ connected }: { connected: boolean }) {
     setView(v);
     setNotice("");
     if (v !== "track") history.replaceState(null, "", location.pathname);
+    window.scrollTo({ top: 0, behavior: "instant" });
   };
+  const navigate = (name: string) => {
+    setSection(name);
+    setEdit(null);
+    setMobileNav(false);
+    setNotice("");
+    if (name === "Orders") {
+      setFilter("All");
+      setQuery("");
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+  const pendingOrders = state.orders.filter((o) => o.status === "Pending");
+  const upcomingOrders = state.orders.filter(
+    (o) => o.date >= today() && !["Cancelled", "Completed"].includes(o.status),
+  );
+  const filteredOrders = state.orders
+    .filter(
+      (o) =>
+        (filter === "All" || o.status === filter) &&
+        (o.name + " " + o.id)
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.status === "Pending") - Number(a.status === "Pending") ||
+        a.date.localeCompare(b.date),
+    );
+  const shopItems = items.filter(
+    (m) =>
+      (category === "All" || m.category === category) &&
+      (m.name + " " + m.description)
+        .toLowerCase()
+        .includes(shopQuery.trim().toLowerCase()),
+  );
   const visibleEntries = state.entries.filter(
     (e) => (!from || e.date >= from) && (!to || e.date <= to),
   );
@@ -394,20 +436,41 @@ export default function App({ connected }: { connected: boolean }) {
               </span>
               gather<span className="brand-dot">.</span>
             </a>
-            <p className="sidebar-label">YOUR WORKSPACE</p>
-            <nav>
-              {nav.map(([name, Icon]) => (
-                <button
-                  key={name}
-                  className={section === name ? "selected" : ""}
-                  onClick={() => {
-                    setSection(name);
-                    setEdit(null);
-                  }}
-                >
-                  <Icon size={18} />
-                  {name}
-                </button>
+            <button
+              className="mobile-nav-toggle secondary"
+              aria-expanded={mobileNav}
+              onClick={() => setMobileNav(!mobileNav)}
+            >
+              <MenuIcon size={18} /> {section}
+            </button>
+            <nav
+              aria-label="Workspace navigation"
+              className={mobileNav ? "workspace-nav is-open" : "workspace-nav"}
+            >
+              {[
+                { label: "Workspace", links: nav.slice(0, 3) },
+                { label: "Business", links: nav.slice(3, 7) },
+                { label: "Preferences", links: nav.slice(7) },
+              ].map(({ label, links }) => (
+                <div className="nav-group" key={label}>
+                  <p className="sidebar-label">{label}</p>
+                  {links.map(([name, Icon]) => (
+                    <button
+                      key={name}
+                      aria-current={section === name ? "page" : undefined}
+                      className={section === name ? "selected" : ""}
+                      onClick={() => navigate(name)}
+                    >
+                      <Icon size={19} />
+                      <span>{name}</span>
+                      {name === "Orders" && pendingOrders.length > 0 && (
+                        <span className="nav-count">
+                          {pendingOrders.length}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
               ))}
             </nav>
             <div className="sidebar-bottom">
@@ -441,20 +504,35 @@ export default function App({ connected }: { connected: boolean }) {
             <div className="admin-content">
               <div className="page-title">
                 <div>
-                  <p className="eyebrow">MAKE ROOM FOR GOOD THINGS</p>
                   <h1>
                     {section === "Overview"
-                      ? "A little clarity. A lot of possibility."
+                      ? "Dashboard"
                       : section === "Reports"
-                        ? "Monthly performance"
+                        ? "Monthly reports"
                         : section}
                   </h1>
                   <p className="muted">
-                    {section === "Overview"
-                      ? "Here’s what’s happening around your table."
-                      : section === "Reports"
-                        ? "Review sales, cash flow, supplier costs and payroll in one place."
-                        : "Keep the details organised, so every gathering runs smoothly."}
+                    {
+                      (
+                        {
+                          Overview:
+                            "See what needs attention and jump straight into your daily tasks.",
+                          Orders:
+                            "Review requests, confirm payments and track preparation.",
+                          Menus:
+                            "Manage dishes and packages customers can order.",
+                          Finances:
+                            "Track money received, refunds and business expenses.",
+                          Suppliers: "Manage invoices and supplier payments.",
+                          Payroll:
+                            "Manage worker profiles and salary payments.",
+                          Reports:
+                            "Review monthly sales, cash movement, supplier costs and payroll.",
+                          Settings:
+                            "Manage business details, payment instructions and booking rules.",
+                        } as Record<string, string>
+                      )[section]
+                    }
                   </p>
                 </div>
                 {section === "Menus" && (
@@ -490,7 +568,18 @@ export default function App({ connected }: { connected: boolean }) {
                     />
                     <Stat
                       title="Money received"
-                      value={money(received)}
+                      value={money(
+                        state.entries.reduce(
+                          (a, e) =>
+                            a +
+                            (e.kind === "payment"
+                              ? e.amount
+                              : e.kind === "refund"
+                                ? -e.amount
+                                : 0),
+                          0,
+                        ),
+                      )}
                       hint="Verified payments less refunds"
                     />
                     <Stat
@@ -511,12 +600,57 @@ export default function App({ connected }: { connected: boolean }) {
                     />
                   </div>
                   <div className="overview-grid">
+                    <div className="panel action-panel">
+                      <h3>Needs attention</h3>
+                      <button
+                        className="task-row"
+                        onClick={() => {
+                          navigate("Orders");
+                          setFilter("Pending");
+                        }}
+                      >
+                        <span className="task-icon">
+                          <ClipboardList size={20} />
+                        </span>
+                        <span>
+                          <b>{pendingOrders.length} pending orders</b>
+                          <small>Review requests and confirm payment</small>
+                        </span>
+                        <ArrowRight size={18} />
+                      </button>
+                      <button
+                        className="task-row"
+                        onClick={() => navigate("Finances")}
+                      >
+                        <span className="task-icon">
+                          <Wallet size={20} />
+                        </span>
+                        <span>
+                          <b>{money(outstanding)} outstanding</b>
+                          <small>Review customer balances and payments</small>
+                        </span>
+                        <ArrowRight size={18} />
+                      </button>
+                      <button
+                        className="task-row"
+                        onClick={() => navigate("Suppliers")}
+                      >
+                        <span className="task-icon">
+                          <Users size={20} />
+                        </span>
+                        <span>
+                          <b>Supplier invoices</b>
+                          <small>Check purchases and amounts due</small>
+                        </span>
+                        <ArrowRight size={18} />
+                      </button>
+                    </div>
                     <div className="panel">
                       <div className="panel-heading">
                         <h3>Upcoming gatherings</h3>
                         <button
                           className="text-button"
-                          onClick={() => setSection("Orders")}
+                          onClick={() => navigate("Orders")}
                         >
                           View orders <ArrowRight size={15} />
                         </button>
@@ -549,50 +683,40 @@ export default function App({ connected }: { connected: boolean }) {
                             {badge(o.status)}
                           </div>
                         ))}
-                      {!state.orders.length && (
+                      {!upcomingOrders.length && (
                         <Empty
-                          title="Your next gathering starts here"
-                          text="Place a test order from the storefront to see your workflow come to life."
+                          title="No upcoming events"
+                          text="New bookings will appear here."
                         />
                       )}
                     </div>
-                    <div className="green-panel">
-                      <Leaf size={32} />
-                      <h2>
-                        Good food.
-                        <br />
-                        Less paperwork.
-                      </h2>
-                      <p>Your menus, orders and money, all at one table.</p>
-                      <button onClick={() => go("shop")}>
-                        Try the customer experience <ArrowUpRight size={18} />
-                      </button>
-                    </div>
                   </div>
-                  <div className="panel">
-                    <h3>V1 workspace</h3>
+                  <div className="panel quick-actions">
+                    <h3>Quick actions</h3>
                     <div className="three-col">
-                      <div>
-                        <b>01 · Curate your menu</b>
-                        <p className="muted">
-                          Edit dishes and prices. Archive items without changing
-                          existing orders.
-                        </p>
-                      </div>
-                      <div>
-                        <b>02 · Welcome an order</b>
-                        <p className="muted">
-                          Review event requests, then confirm and prepare each
-                          gathering.
-                        </p>
-                      </div>
-                      <div>
-                        <b>03 · Keep the books clear</b>
-                        <p className="muted">
-                          Record verified payments, expenses, supplier bills and
-                          payroll periods.
-                        </p>
-                      </div>
+                      <button
+                        className="secondary"
+                        onClick={() => navigate("Menus")}
+                      >
+                        <UtensilsCrossed size={19} /> Manage menu
+                      </button>
+                      <button
+                        className="secondary"
+                        onClick={() => {
+                          navigate("Finances");
+                          setEntryKind("expense");
+                          setEntryOrder("");
+                          setEntryOpen(true);
+                        }}
+                      >
+                        <Plus size={19} /> Record expense
+                      </button>
+                      <button
+                        className="secondary"
+                        onClick={() => navigate("Reports")}
+                      >
+                        <Download size={19} /> Monthly report
+                      </button>
                     </div>
                   </div>
                 </>
@@ -603,117 +727,153 @@ export default function App({ connected }: { connected: boolean }) {
                     <label className="search">
                       <Search size={17} />
                       <input
+                        aria-label="Search orders"
                         placeholder="Search customer or reference"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                       />
                     </label>
-                    <select
-                      value={filter}
-                      onChange={(e) => setFilter(e.target.value)}
-                    >
-                      {[
-                        "All",
-                        "Pending",
-                        "Confirmed",
-                        "Preparing",
-                        "Completed",
-                        "Cancelled",
-                      ].map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                    </select>
+                  </div>
+                  <div className="status-filters" aria-label="Filter orders">
+                    {[
+                      "All",
+                      "Pending",
+                      "Confirmed",
+                      "Preparing",
+                      "Completed",
+                      "Cancelled",
+                    ].map((status) => (
+                      <button
+                        key={status}
+                        aria-pressed={filter === status}
+                        className={filter === status ? "selected" : ""}
+                        onClick={() => setFilter(status)}
+                      >
+                        {status}{" "}
+                        <span>
+                          {status === "All"
+                            ? state.orders.length
+                            : state.orders.filter((o) => o.status === status)
+                                .length}
+                        </span>
+                      </button>
+                    ))}
                   </div>
                   <div className="order-grid">
-                    {state.orders
-                      .filter(
-                        (o) =>
-                          (filter === "All" || o.status === filter) &&
-                          (o.name + " " + o.id)
-                            .toLowerCase()
-                            .includes(query.toLowerCase()),
-                      )
-                      .map((o) => (
-                        <div className="panel" key={o.id}>
-                          <div className="panel-heading">
-                            <div>
-                              <small className="muted">
-                                #{o.id.slice(0, 8).toUpperCase()}
-                              </small>
-                              <h3>{o.name}</h3>
-                            </div>
-                            {badge(o.status)}
+                    {filteredOrders.map((o) => (
+                      <div className="panel" key={o.id}>
+                        <div className="panel-heading">
+                          <div>
+                            <small className="muted">
+                              #{o.id.slice(0, 8).toUpperCase()}
+                            </small>
+                            <h3>{o.name}</h3>
                           </div>
-                          <p>
-                            <CalendarDays size={15} /> {o.date} · {o.time} ·{" "}
-                            {o.pax} guests
-                          </p>
-                          <p className="muted">
-                            {o.phone} · {o.address}
-                          </p>
-                          <div className="line-items">
-                            {o.items.map((i, n) => (
-                              <div key={n}>
-                                <span>
-                                  {i.qty} × {i.name}
-                                </span>
-                                <b>{money(i.qty * i.price)}</b>
-                              </div>
-                            ))}
-                          </div>
-                          {o.note && <p className="muted">Note: {o.note}</p>}
-                          <div className="row between">
-                            <b>{money(o.total)}</b>
-                            <span className="muted">
-                              Balance {money(o.total - paid(state, o.id))} ·{" "}
-                              {o.method}
-                            </span>
-                          </div>
-                          <div className="row wrap top-space">
-                            {(
-                              {
-                                Pending: ["Confirmed", "Cancelled"],
-                                Confirmed: ["Preparing", "Cancelled"],
-                                Preparing: ["Completed", "Cancelled"],
-                              } as Record<string, string[]>
-                            )[o.status]?.map((status) => (
-                              <button
-                                disabled={busy}
-                                className={
-                                  status === "Cancelled"
-                                    ? "secondary"
-                                    : "primary"
-                                }
-                                key={status}
-                                onClick={() =>
-                                  run(() =>
-                                    status === "Confirmed"
-                                      ? Promise.resolve(setConfirmOrder(o))
-                                      : change("status", { id: o.id, status }),
-                                  )
-                                }
-                              >
-                                {status === "Cancelled"
-                                  ? "Cancel order"
-                                  : status === "Confirmed"
-                                    ? "Confirm & record payment"
-                                    : "Mark " + status.toLowerCase()}
-                              </button>
-                            ))}
-                            <button
-                              className="text-button"
-                              onClick={() => setSection("Finances")}
-                            >
-                              Record payment →
-                            </button>
-                          </div>
+                          {badge(o.status)}
                         </div>
-                      ))}
+                        <p>
+                          <CalendarDays size={15} /> {o.date} · {o.time} ·{" "}
+                          {o.pax} guests
+                        </p>
+                        <button
+                          className="text-button order-detail-toggle"
+                          aria-expanded={expandedOrder === o.id}
+                          onClick={() =>
+                            setExpandedOrder(
+                              expandedOrder === o.id ? null : o.id,
+                            )
+                          }
+                        >
+                          {expandedOrder === o.id
+                            ? "Hide order details"
+                            : "View order details"}{" "}
+                          <ArrowRight size={15} />
+                        </button>
+                        {expandedOrder === o.id && (
+                          <div className="order-details">
+                            <p className="muted">
+                              {o.phone} · {o.address}
+                            </p>
+                            <div className="line-items">
+                              {o.items.map((i, n) => (
+                                <div key={n}>
+                                  <span>
+                                    {i.qty} × {i.name}
+                                  </span>
+                                  <b>{money(i.qty * i.price)}</b>
+                                </div>
+                              ))}
+                            </div>
+                            {o.note && <p className="muted">Note: {o.note}</p>}
+                          </div>
+                        )}
+                        <div className="row between order-balance">
+                          <div>
+                            <small className="muted">Order total</small>
+                            <br />
+                            <b>{money(o.total)}</b>
+                          </div>
+                          <span className="muted">
+                            Balance {money(o.total - paid(state, o.id))} ·{" "}
+                            {o.method}
+                          </span>
+                        </div>
+                        <div className="row wrap top-space">
+                          {(
+                            {
+                              Pending: ["Confirmed", "Cancelled"],
+                              Confirmed: ["Preparing", "Cancelled"],
+                              Preparing: ["Completed", "Cancelled"],
+                            } as Record<string, string[]>
+                          )[o.status]?.map((status) => (
+                            <button
+                              disabled={busy}
+                              className={
+                                status === "Cancelled" ? "secondary" : "primary"
+                              }
+                              key={status}
+                              onClick={() =>
+                                run(() =>
+                                  status === "Confirmed"
+                                    ? Promise.resolve(setConfirmOrder(o))
+                                    : change("status", { id: o.id, status }),
+                                )
+                              }
+                            >
+                              {status === "Cancelled"
+                                ? "Cancel order"
+                                : status === "Confirmed"
+                                  ? "Confirm & record payment"
+                                  : "Mark " + status.toLowerCase()}
+                            </button>
+                          ))}
+                          <button
+                            className="text-button"
+                            onClick={() => {
+                              navigate("Finances");
+                              setEntryKind("payment");
+                              setEntryOrder(o.id);
+                              setEntryOpen(true);
+                            }}
+                          >
+                            Record payment →
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  {!state.orders.length && (
+                  {!filteredOrders.length && (
                     <Empty
-                      title="No orders yet"
-                      text="Your customer orders will appear here."
+                      title={
+                        state.orders.length
+                          ? "No matching orders"
+                          : "No orders yet"
+                      }
+                      text={
+                        state.orders.length
+                          ? "Try another status or search term."
+                          : "Your customer orders will appear here."
+                      }
                     />
                   )}
                 </>
@@ -866,91 +1026,119 @@ export default function App({ connected }: { connected: boolean }) {
                       hint="All dates, excluding cancelled orders"
                     />
                   </div>
-                  <form
-                    className="panel"
-                    onSubmit={(e) => {
-                      const f = form(e);
-                      const el = e.currentTarget;
-                      run(async () => {
-                        await change("entry", {
-                          ...f,
-                          id: uid(),
-                          amount: Math.round(Number(f.amount) * 100),
-                        });
-                        el.reset();
-                      });
-                    }}
-                  >
-                    <h3>Record a transaction</h3>
-                    <p className="muted small">
-                      Record payments only after checking your bank or
-                      collecting cash. Records are retained; use refunds to
-                      reverse customer payments.
-                    </p>
-                    <div className="three-col">
-                      <label>
-                        Type
-                        <select name="kind">
-                          <option value="payment">Customer payment</option>
-                          <option value="refund">Customer refund</option>
-                          <option value="expense">Business expense</option>
-                        </select>
-                      </label>
-                      <label>
-                        Order (payments / refunds)
-                        <select name="orderId">
-                          <option value="">Choose order</option>
-                          {state.orders.map((o) => (
-                            <option key={o.id} value={o.id}>
-                              {o.id.slice(0, 8)} · {o.name} ·{" "}
-                              {money(o.total - paid(state, o.id))} due
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <Field
-                        label="Amount (RM)"
-                        name="amount"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                      />
-                      <Field
-                        label="Date"
-                        name="date"
-                        type="date"
-                        value={today()}
-                      />
-                      <label>
-                        Category / method
-                        <select name="category">
-                          {[
-                            "Bank transfer",
-                            "QR payment",
-                            "Cash",
-                            "Ingredients",
-                            "Transport",
-                            "Utilities",
-                            "Other",
-                          ].map((x) => (
-                            <option key={x}>{x}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <Field
-                        label="Bank / receipt reference"
-                        name="reference"
-                        required={false}
-                      />
-                    </div>
-                    <label>
-                      Notes
-                      <textarea name="note" />
-                    </label>
-                    <button className="primary" disabled={busy}>
-                      <Plus size={17} /> Save transaction
+                  <div className="panel-heading finance-action">
+                    <h3>Transactions</h3>
+                    <button
+                      className="primary"
+                      onClick={() => setEntryOpen(!entryOpen)}
+                      aria-expanded={entryOpen}
+                    >
+                      {entryOpen ? "Close form" : "+ Record transaction"}
                     </button>
-                  </form>
+                  </div>
+                  {entryOpen && (
+                    <form
+                      className="panel transaction-form"
+                      onSubmit={(e) => {
+                        const f = form(e);
+                        const el = e.currentTarget;
+                        run(async () => {
+                          await change("entry", {
+                            ...f,
+                            orderId: entryKind === "expense" ? "" : entryOrder,
+                            id: uid(),
+                            amount: Math.round(Number(f.amount) * 100),
+                          });
+                          el.reset();
+                          setEntryOpen(false);
+                          setEntryOrder("");
+                        });
+                      }}
+                    >
+                      <h3>Record a transaction</h3>
+                      <p className="muted small">
+                        Record payments only after checking your bank or
+                        collecting cash. Records are retained; use refunds to
+                        reverse customer payments.
+                      </p>
+                      <div className="three-col">
+                        <label>
+                          Type
+                          <select
+                            name="kind"
+                            value={entryKind}
+                            onChange={(e) => setEntryKind(e.target.value)}
+                          >
+                            <option value="payment">Customer payment</option>
+                            <option value="refund">Customer refund</option>
+                            <option value="expense">Business expense</option>
+                          </select>
+                        </label>
+                        {entryKind !== "expense" && (
+                          <label>
+                            Customer order
+                            <select
+                              name="orderId"
+                              required
+                              value={entryOrder}
+                              onChange={(e) => setEntryOrder(e.target.value)}
+                            >
+                              <option value="">Choose order</option>
+                              {state.orders.map((o) => (
+                                <option key={o.id} value={o.id}>
+                                  {o.id.slice(0, 8)} · {o.name} ·{" "}
+                                  {money(o.total - paid(state, o.id))} due
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                        <Field
+                          label="Amount (RM)"
+                          name="amount"
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                        />
+                        <Field
+                          label="Date"
+                          name="date"
+                          type="date"
+                          value={today()}
+                        />
+                        <label>
+                          {entryKind === "expense"
+                            ? "Expense category"
+                            : "Payment method"}
+                          <select name="category" key={entryKind}>
+                            {(entryKind === "expense"
+                              ? [
+                                  "Ingredients",
+                                  "Transport",
+                                  "Utilities",
+                                  "Other",
+                                ]
+                              : ["Bank transfer", "QR payment", "Cash", "Other"]
+                            ).map((x) => (
+                              <option key={x}>{x}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <Field
+                          label="Bank / receipt reference"
+                          name="reference"
+                          required={false}
+                        />
+                      </div>
+                      <label>
+                        Notes
+                        <textarea name="note" />
+                      </label>
+                      <button className="primary" disabled={busy}>
+                        <Plus size={17} /> Save transaction
+                      </button>
+                    </form>
+                  )}
                   <div className="panel table-wrap">
                     <h3>Transaction history</h3>
                     <table>
@@ -1172,7 +1360,7 @@ export default function App({ connected }: { connected: boolean }) {
                 Track order
               </button>
               <button onClick={() => go(signed ? "admin" : "login")}>
-                Workspace <ArrowUpRight size={14} />
+                Admin workspace <ArrowUpRight size={14} />
               </button>
             </nav>
             <button
@@ -1188,156 +1376,122 @@ export default function App({ connected }: { connected: boolean }) {
           <main className="public-main">
             {view === "shop" && (
               <>
-                <section className="hero">
-                  <div className="hero-copy">
-                    <p className="eyebrow">
-                      <span className="online-dot" /> MADE FOR SHARING
-                    </p>
-                    <h1>
-                      Good food.
-                      <br />
-                      Great company.
-                      <br />
-                      <em>Gather together.</em>
-                    </h1>
+                <section className="shop-intro">
+                  <div>
+                    <h1>Order catering for your event</h1>
                     <p>
-                      From small celebrations to a full house.
-                      <br />
-                      Thoughtful catering, made simple.
+                      Choose dishes or packages, select your servings, then tell
+                      us about your event.
                     </p>
-                    <button
-                      className="primary"
-                      onClick={() =>
-                        document
-                          .getElementById("menu")
-                          ?.scrollIntoView({ behavior: "smooth" })
-                      }
-                    >
-                      Find your perfect menu <ArrowRight size={17} />
-                    </button>
-                    <div className="hero-foot">
-                      <span>
-                        <Check size={15} /> Freshly prepared
-                      </span>
-                      <span>
-                        <Check size={15} /> From {state.settings.minPax} guests
-                      </span>
-                    </div>
                   </div>
-                  <div className="hero-art">
-                    <div className="art-ring ring-one" />
-                    <div className="art-ring ring-two" />
-                    <div className="plate">
-                      <div className="plate-inner">
-                        <span className="food-rice">🍚</span>
-                        <span className="food-leaf">🥬</span>
-                        <span className="food-chicken">🍗</span>
-                        <span className="food-tomato">🍅</span>
-                      </div>
-                    </div>
-                    <div className="art-label">
-                      <span>THE SECRET INGREDIENT?</span>
-                      <b>A little togetherness.</b>
-                    </div>
-                    <span className="art-spark">✳</span>
-                    <div className="floating-note">
-                      <Leaf size={20} />
-                      <div>
-                        Something for everyone
-                        <small>Curated menus · Honest prices</small>
-                      </div>
+                  <div className="booking-info">
+                    <CalendarDays size={22} />
+                    <div>
+                      <b>Booking requirements</b>
+                      <span>
+                        Minimum {state.settings.minPax} guests ·{" "}
+                        {state.settings.leadDays} days' notice
+                      </span>
                     </div>
                   </div>
                 </section>
                 <section id="menu" className="menu-section">
                   <div className="section-heading">
-                    <div>
-                      <p className="eyebrow">A PLACE AT THE TABLE</p>
-                      <h2>What are we sharing?</h2>
-                    </div>
-                    <p className="muted">
-                      Pick your favourites. We’ll take care of the rest.
-                    </p>
+                    <h2>Choose your menu</h2>
+                    <label className="search shop-search">
+                      <Search size={18} />
+                      <input
+                        aria-label="Search menu"
+                        placeholder="Search dishes or packages"
+                        value={shopQuery}
+                        onChange={(e) => setShopQuery(e.target.value)}
+                      />
+                    </label>
                   </div>
                   <div className="tabs">
                     {["All", "Packages", "Mains", "Desserts", "Drinks"].map(
                       (c) => (
                         <button
                           className={category === c ? "selected" : ""}
+                          aria-pressed={category === c}
                           key={c}
                           onClick={() => setCategory(c)}
                         >
-                          {c === "All" ? "The whole menu" : c}
+                          {c === "All" ? "All items" : c}
                         </button>
                       ),
                     )}
                   </div>
                   <div className="menu-grid">
-                    {items
-                      .filter(
-                        (m) => category === "All" || m.category === category,
-                      )
-                      .map((m, i) => (
-                        <article className="food-card" key={m.id}>
-                          <div className={"food-art tone-" + (i % 4)}>
-                            <span>{m.emoji}</span>
-                            <small>{m.category}</small>
-                          </div>
-                          <div className="food-body">
-                            <p className="eyebrow">{m.category}</p>
-                            <h3>{m.name}</h3>
-                            <p className="description">{m.description}</p>
-                            <div className="row between">
-                              <div>
-                                <b className="price">{money(m.price)}</b>
-                                <small className="muted"> / person</small>
-                              </div>
-                              {cart[m.id] ? (
-                                <div className="quantity">
-                                  <button
-                                    aria-label={"Remove " + m.name}
-                                    onClick={() => qty(m.id, -1)}
-                                  >
-                                    <Minus size={15} />
-                                  </button>
-                                  <span>{cart[m.id]}</span>
-                                  <button
-                                    aria-label={"Add " + m.name}
-                                    onClick={() => qty(m.id, 1)}
-                                  >
-                                    <Plus size={15} />
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  className="add-button"
-                                  aria-label={"Add " + m.name}
-                                  onClick={() =>
-                                    qty(m.id, state.settings.minPax)
-                                  }
-                                >
-                                  <Plus size={19} />
-                                </button>
-                              )}
+                    {shopItems.map((m, i) => (
+                      <article className="food-card" key={m.id}>
+                        <div className={"food-art tone-" + (i % 4)}>
+                          <span>{m.emoji}</span>
+                          <small>{m.category}</small>
+                        </div>
+                        <div className="food-body">
+                          <h3>{m.name}</h3>
+                          <p className="description">{m.description}</p>
+                          <div className="row between">
+                            <div>
+                              <b className="price">{money(m.price)}</b>
+                              <small className="muted"> / person</small>
                             </div>
+                            {cart[m.id] ? (
+                              <div className="quantity">
+                                <button
+                                  aria-label={"Remove " + m.name}
+                                  onClick={() => qty(m.id, -1)}
+                                >
+                                  <Minus size={15} />
+                                </button>
+                                <input
+                                  type="number"
+                                  aria-label={"Servings for " + m.name}
+                                  min="0"
+                                  max="10000"
+                                  value={cart[m.id]}
+                                  onChange={(e) =>
+                                    setCart((c) => ({
+                                      ...c,
+                                      [m.id]: Math.max(
+                                        0,
+                                        Math.min(
+                                          10000,
+                                          Math.floor(Number(e.target.value)),
+                                        ),
+                                      ),
+                                    }))
+                                  }
+                                />
+                                <button
+                                  aria-label={"Add " + m.name}
+                                  onClick={() => qty(m.id, 1)}
+                                >
+                                  <Plus size={15} />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                className="add-button"
+                                aria-label={"Add " + m.name}
+                                onClick={() => qty(m.id, state.settings.minPax)}
+                              >
+                                <Plus size={17} /> Add
+                              </button>
+                            )}
                           </div>
-                        </article>
-                      ))}
+                        </div>
+                      </article>
+                    ))}
                   </div>
                 </section>
-                <section className="bottom-callout">
-                  <span>✳</span>
-                  <div>
-                    <h2>Small details. Memorable gatherings.</h2>
-                    <p>
-                      Choose your date, tell us your plans, and leave the
-                      cooking to us.
-                    </p>
-                  </div>
-                  <button className="secondary" onClick={() => go("checkout")}>
-                    Plan your gathering <ArrowUpRight size={16} />
-                  </button>
-                </section>
+                {!shopItems.length && (
+                  <Empty
+                    title="No matching menu items"
+                    text="Try a different category or search term."
+                  />
+                )}
               </>
             )}
             {view === "checkout" && (
@@ -1345,7 +1499,7 @@ export default function App({ connected }: { connected: boolean }) {
                 <div className="page-title">
                   <div>
                     <p className="eyebrow">LET’S MAKE IT A GATHERING</p>
-                    <h1>Your table, your way.</h1>
+                    <h1>Review your order</h1>
                     <p className="muted">
                       Tell us a little about your event. We’ll review and
                       confirm your request.
@@ -1408,7 +1562,10 @@ export default function App({ connected }: { connected: boolean }) {
                           name="pax"
                           type="number"
                           min={String(state.settings.minPax)}
-                          value={state.settings.minPax}
+                          value={Math.max(
+                            state.settings.minPax,
+                            ...Object.values(cart),
+                          )}
                         />
                       </div>
                       <label>
@@ -1448,7 +1605,7 @@ export default function App({ connected }: { connected: boolean }) {
                       </button>
                     </form>
                     <div className="panel cart-summary">
-                      <h3>On your table</h3>
+                      <h3>Order summary</h3>
                       {items
                         .filter((m) => cart[m.id] > 0)
                         .map((m) => (
@@ -1519,7 +1676,7 @@ export default function App({ connected }: { connected: boolean }) {
             {view === "track" && (
               <div className="narrow">
                 <p className="eyebrow">FROM OUR KITCHEN TO YOUR TABLE</p>
-                <h1>Your gathering, in view.</h1>
+                <h1>Track your order</h1>
                 {result ? (
                   orderCard(result)
                 ) : (
