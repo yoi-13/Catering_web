@@ -3107,7 +3107,7 @@ footer {
   }
 }
 
-/* Catering operations */
+/* Booking calendar */
 .operations {
   display: grid;
   gap: 20px;
@@ -3136,11 +3136,6 @@ footer {
 .ops-metrics span {
   font-size: 12px;
   color: #526255;
-}
-.ops-tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
 }
 .ops-layout {
   display: grid;
@@ -3254,109 +3249,8 @@ footer {
   margin-top: 6px;
   accent-color: #24513b;
 }
-.job-editor h2 {
-  margin: 6px 0;
-}
-.job-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
-  margin-top: 16px;
-}
-.job-columns > section {
-  min-width: 0;
-  display: grid;
-  align-content: start;
-  gap: 12px;
-}
-.job-columns h3,
-.job-costing h3 {
-  margin: 0;
-}
-.job-checklist {
-  display: grid;
-  gap: 8px;
-}
-.job-checklist label,
-.job-worker {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  border: 1px solid #e0e6df;
-  padding: 10px;
-  border-radius: 8px;
-}
-.job-checklist input,
-.job-worker input,
-.job-purchases input[type="checkbox"] {
-  width: 18px !important;
-  height: 18px;
-  accent-color: #24513b;
-  flex-shrink: 0;
-}
-.job-purchases,
-.recipe-list {
-  display: grid;
-  gap: 8px;
-  margin-top: 8px;
-}
-.job-purchases > div {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1.4fr) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 7px;
-}
-.recipe-list > div {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(70px, 0.6fr) auto;
-  align-items: center;
-  gap: 8px;
-}
-.job-purchases input,
-.recipe-list input,
-.recipe-list select,
-.job-cost-grid input {
-  min-width: 0;
-  width: 100%;
-}
-.ops-warning {
-  background: #fff3dc;
-  border: 1px solid #ead3a3;
-  color: #64430e;
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-size: 13px;
-}
-.job-costing {
-  border-top: 1px solid #dce4dc;
-  margin-top: 25px;
-  padding-top: 20px;
-}
-.job-cost-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-}
-.job-cost-grid > b {
-  font-size: 12px;
-  color: #526255;
-}
-.job-cost-row {
-  display: contents;
-}
-.cost-summary {
-  background: #f0f5ee;
-  border-radius: 10px;
-  padding: 16px;
-  margin-top: 16px;
-}
-.cost-summary strong {
-  font-size: 21px;
-}
 @media (max-width: 1050px) {
-  .ops-layout,
-  .job-columns {
+  .ops-layout {
     grid-template-columns: 1fr;
   }
 }
@@ -3373,22 +3267,6 @@ footer {
   }
   .ops-day span {
     font-size: 9px;
-  }
-  .job-cost-grid {
-    gap: 5px;
-  }
-  .job-cost-grid input {
-    padding: 7px 5px;
-  }
-  .recipe-list > div {
-    grid-template-columns:
-      minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(54px, 0.5fr)
-      auto;
-    gap: 4px;
-  }
-  .job-purchases > div {
-    grid-template-columns: 18px minmax(0, 1fr) minmax(0, 0.8fr) auto;
-    gap: 4px;
   }
 }
 /* Responsive layout maintenance (V1.3.1). The available card width, not the
@@ -3447,7 +3325,6 @@ footer {
 .line-items > div,
 .event-meta,
 .ops-booking,
-.job-editor p,
 .order-details p,
 .badge,
 .menu-admin h3,
@@ -3534,9 +3411,6 @@ button > svg,
 .ops-booking .badge {
   flex-shrink: 0;
 }
-.job-cost-row > span {
-  overflow-wrap: anywhere;
-}
 @media (max-width: 1100px) {
   .profile-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -3570,9 +3444,6 @@ button > svg,
     grid-column: 1 / -1;
     justify-self: start;
   }
-  .job-cost-grid > b {
-    overflow-wrap: anywhere;
-  }
   .ops-booking {
     flex-wrap: wrap;
   }
@@ -3603,16 +3474,6 @@ button > svg,
   }
   .ops-day {
     min-height: 46px;
-  }
-  .job-purchases > div,
-  .recipe-list > div {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  }
-  .job-purchases > div > input[type="checkbox"] {
-    grid-column: 1 / -1;
-  }
-  .recipe-list > div > input:first-child {
-    grid-column: 1 / -1;
   }
   .food-body .row {
     flex-wrap: wrap;
@@ -4384,25 +4245,6 @@ button > svg,
 }
 .order-ledger-row small {
   color: var(--muted);
-}
-.drawer-checklist {
-  display: grid;
-  gap: 8px;
-}
-.drawer-checklist > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.drawer-checklist span {
-  color: var(--muted);
-  font-size: 19px;
-}
-.drawer-checklist span.done {
-  color: #23633e;
 }
 .order-drawer-footer {
   background: white;

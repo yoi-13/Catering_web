@@ -78,7 +78,7 @@ const nav = [
   ["Reports", Download],
   ["Settings", Settings],
   ["Catering showcase", CalendarDays],
-  ["Catering operations", CalendarDays],
+  ["Booking calendar", CalendarDays],
 ] as const;
 export default function App({ connected }: { connected: boolean }) {
   const [confirmOrder, setConfirmOrder] = useState<Order | null>(null);
@@ -88,7 +88,7 @@ export default function App({ connected }: { connected: boolean }) {
   const [ready, setReady] = useState(false);
   const [view, setView] = useState("shop");
   const [section, setSection] = useState("Overview");
-  const [jobOrder, setJobOrder] = useState("");
+  const [orderInitialId, setOrderInitialId] = useState("");
   const [signed, setSigned] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [category, setCategory] = useState("All");
@@ -236,6 +236,7 @@ export default function App({ connected }: { connected: boolean }) {
     setNotice("");
     if (name === "Orders") {
       setOrderInitialStatus("All");
+      setOrderInitialId("");
     }
     window.scrollTo({ top: 0, behavior: "instant" });
   };
@@ -560,8 +561,8 @@ export default function App({ connected }: { connected: boolean }) {
                             "Track money received, refunds and business expenses.",
                           "Catering showcase":
                             "Publish examples of food service at different occasions.",
-                          "Catering operations":
-                            "Plan kitchen preparation, purchasing, staff and direct job costs.",
+                          "Booking calendar":
+                            "View catering bookings and available capacity by service date.",
                           Suppliers: "Manage invoices and supplier payments.",
                           Payroll:
                             "Manage worker profiles and salary payments.",
@@ -662,18 +663,17 @@ export default function App({ connected }: { connected: boolean }) {
                       <button
                         className="task-row"
                         onClick={() => {
-                          setJobOrder("");
-                          navigate("Catering operations");
+                          navigate("Booking calendar");
                         }}
                       >
                         <span className="task-icon">
                           <CalendarDays size={20} />
                         </span>
                         <span>
-                          <b>{upcomingOrders.length} upcoming catering jobs</b>
-                          <small>
-                            View calendar, preparation and purchasing
-                          </small>
+                          <b>
+                            {upcomingOrders.length} upcoming catering bookings
+                          </b>
+                          <small>View calendar and daily capacity</small>
                         </span>
                         <ArrowRight size={18} />
                       </button>
@@ -744,7 +744,7 @@ export default function App({ connected }: { connected: boolean }) {
                         ))}
                       {!upcomingOrders.length && (
                         <Empty
-                          title="No upcoming catering jobs"
+                          title="No upcoming catering bookings"
                           text="New bookings will appear here."
                         />
                       )}
@@ -780,32 +780,28 @@ export default function App({ connected }: { connected: boolean }) {
                   </div>
                 </>
               )}
-              {section === "Catering operations" && (
+              {section === "Booking calendar" && (
                 <Operations
-                  key={jobOrder}
                   state={state}
-                  busy={busy}
-                  change={change}
-                  run={run}
-                  initialOrder={jobOrder}
+                  openOrder={(o) => {
+                    navigate("Orders");
+                    setOrderInitialId(o.id);
+                  }}
                   openOrders={() => navigate("Orders")}
                 />
               )}
               {section === "Orders" && (
                 <OrdersWorkspace
-                  key={orderInitialStatus}
+                  key={`${orderInitialStatus}-${orderInitialId}`}
                   state={state}
                   busy={busy}
                   notice={notice}
                   initialStatus={orderInitialStatus}
+                  initialOrderId={orderInitialId}
                   onConfirm={setConfirmOrder}
                   onStatus={(o, status) =>
                     run(() => change("status", { id: o.id, status }))
                   }
-                  onJob={(o) => {
-                    setJobOrder(o.id);
-                    navigate("Catering operations");
-                  }}
                   connected={connected}
                   onPayment={recordCustomerEntry}
                 />

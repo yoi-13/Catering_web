@@ -7,18 +7,11 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
-  ArrowRight,
   SlidersHorizontal,
   CalendarDays,
   ClipboardList,
 } from "lucide-react";
-import {
-  money,
-  jobSteps,
-  type Order,
-  type State,
-  type Entry,
-} from "@/lib/domain";
+import { money, type Order, type State, type Entry } from "@/lib/domain";
 import {
   defaults,
   filterRows,
@@ -40,9 +33,9 @@ type Props = {
   busy: boolean;
   notice: string;
   initialStatus: string;
+  initialOrderId: string;
   onConfirm: (o: Order) => void;
   onStatus: (o: Order, status: string) => Promise<void>;
-  onJob: (o: Order) => void;
   connected: boolean;
   onPayment: (entry: Entry) => Promise<boolean>;
 };
@@ -81,7 +74,7 @@ const statusBadge = (o: Order) => (
 const priorityLabel = (r: OrderRow) =>
   r.priority && r.priority !== "Upcoming" ? (
     <small
-      className={`order-priority-label ${r.priority === "Overdue" ? "overdue" : r.priority === "Review request" ? "review" : r.priority === "Ready" ? "ready" : "due-today"}`}
+      className={`order-priority-label ${r.priority === "Overdue" ? "overdue" : r.priority === "Review request" ? "review" : "due-today"}`}
     >
       {r.priority}
     </small>
@@ -92,20 +85,21 @@ export default function OrdersWorkspace({
   busy,
   notice,
   initialStatus,
+  initialOrderId,
   onConfirm,
   onStatus,
-  onJob,
   connected,
   onPayment,
 }: Props) {
   const [filters, setFilters] = useState<OrderFilters>({
     ...defaults,
     status: initialStatus,
+    view: initialOrderId ? "all" : defaults.view,
   });
   const [page, setPage] = useState(1),
     [size, setSize] = useState(25),
     [selected, setSelected] = useState<Set<string>>(new Set()),
-    [activeId, setActiveId] = useState<string | null>(null),
+    [activeId, setActiveId] = useState<string | null>(initialOrderId || null),
     [advanced, setAdvanced] = useState(initialStatus !== "All");
   const today = malaysiaDay();
   const rows = useMemo(() => orderRows(state, today), [state, today]);
@@ -553,10 +547,6 @@ export default function OrdersWorkspace({
               onConfirm(o);
             }}
             onStatus={onStatus}
-            onJob={(o) => {
-              setActiveId(null);
-              onJob(o);
-            }}
             connected={connected}
             onPayment={onPayment}
           />
@@ -564,7 +554,6 @@ export default function OrdersWorkspace({
       </div>
       <div className="order-print-only">
         {selectedRows.map(({ order: o }) => {
-          const job = state.jobs.find((j) => j.orderId === o.id);
           return (
             <section key={o.id} className="order-kitchen-sheet">
               <h1>{state.settings.company} — Kitchen worksheet</h1>
@@ -575,8 +564,7 @@ export default function OrdersWorkspace({
                 {o.name} · {o.pax} guests
               </h2>
               <p>
-                {dateText(o.date)} at {o.time}{" "}
-                {job?.deadline ? ` · Food ready by ${job.deadline}` : ""}
+                {dateText(o.date)} at {o.time}
               </p>
               <p>
                 Delivery: {o.address} · {o.phone}
@@ -600,20 +588,6 @@ export default function OrdersWorkspace({
                   ))}
                 </tbody>
               </table>
-              {job?.notes && <p>Kitchen instructions: {job.notes}</p>}
-              <p>
-                Staff:{" "}
-                {state.workers
-                  .filter((w) => job?.workerIds.includes(w.id))
-                  .map((w) => w.name)
-                  .join(", ") || "Not assigned"}
-              </p>
-              <h3>Preparation checklist</h3>
-              {jobSteps.map((step) => (
-                <p key={step}>
-                  {job?.checklist.includes(step) ? "☑" : "□"} {step}
-                </p>
-              ))}
             </section>
           );
         })}
@@ -629,15 +603,16 @@ function OrderDrawer({
   close,
   onConfirm,
   onStatus,
-  onJob,
   connected,
   onPayment,
-}: Omit<Props, "initialStatus"> & { row: OrderRow; close: () => void }) {
+}: Omit<Props, "initialStatus" | "initialOrderId"> & {
+  row: OrderRow;
+  close: () => void;
+}) {
   const o = row.order,
     next = nextStatus(o),
     dialog = useRef<HTMLDialogElement>(null);
   const [tab, setTab] = useState("details");
-  const job = state.jobs.find((j) => j.orderId === o.id);
   useEffect(() => {
     const d = dialog.current;
     if (!d) return;
@@ -707,7 +682,6 @@ function OrderDrawer({
         {[
           ["details", "Order details"],
           ["payments", "Payments"],
-          ["job", "Kitchen & delivery"],
         ].map(([id, label]) => (
           <button
             className={tab === id ? "selected" : ""}
@@ -778,82 +752,34 @@ function OrderDrawer({
             layout="drawer"
           />
         )}
-        {tab === "job" && (
-          <section>
-            <h3>Preparation progress</h3>
-            {job ? (
-              <>
-                <p className="muted">
-                  {job.checklist.length} of {jobSteps.length} steps marked
-                  complete
-                </p>
-                <div className="drawer-checklist">
-                  {jobSteps.map((step) => (
-                    <div key={step}>
-                      <span
-                        className={job.checklist.includes(step) ? "done" : ""}
-                      >
-                        {job.checklist.includes(step) ? "✓" : "○"}
-                      </span>
-                      {step}
-                    </div>
-                  ))}
-                </div>
-                {job.deadline && (
-                  <p>
-                    Food ready by <b>{job.deadline}</b>
-                  </p>
-                )}
-                {job.notes && <p>{job.notes}</p>}
-                <p>
-                  Assigned:{" "}
-                  {state.workers
-                    .filter((w) => job.workerIds.includes(w.id))
-                    .map((w) => w.name)
-                    .join(", ") || "Not assigned"}
-                </p>
-              </>
-            ) : (
-              <p className="muted">No catering job plan has been saved.</p>
-            )}
-            {o.status !== "Cancelled" && (
-              <button className="primary" onClick={() => onJob(o)}>
-                Open catering job <ArrowRight size={16} />
-              </button>
-            )}
-          </section>
-        )}
       </div>
-      <footer className="order-drawer-footer">
-        {next && (
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() =>
-              next === "Confirmed" ? onConfirm(o) : void onStatus(o, next)
-            }
-          >
-            {actionName(next)}
-          </button>
-        )}
-        {o.status !== "Cancelled" && (
-          <button className="secondary" onClick={() => onJob(o)}>
-            Catering job <ArrowRight size={15} />
-          </button>
-        )}
-        {next && (
-          <button
-            className="danger-button"
-            disabled={busy}
-            onClick={() => {
-              if (window.confirm(`Cancel ${ref(o)} for ${o.name}?`))
-                void onStatus(o, "Cancelled");
-            }}
-          >
-            Cancel order
-          </button>
-        )}
-      </footer>
+      {next && (
+        <footer className="order-drawer-footer">
+          {next && (
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() =>
+                next === "Confirmed" ? onConfirm(o) : void onStatus(o, next)
+              }
+            >
+              {actionName(next)}
+            </button>
+          )}
+          {next && (
+            <button
+              className="danger-button"
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm(`Cancel ${ref(o)} for ${o.name}?`))
+                  void onStatus(o, "Cancelled");
+              }}
+            >
+              Cancel order
+            </button>
+          )}
+        </footer>
+      )}
     </dialog>
   );
 }

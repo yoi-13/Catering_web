@@ -12,8 +12,7 @@ export type OrderRow = {
   received: number;
   balance: number;
   payment: PaymentStatus;
-  priority:
-    "Overdue" | "Review request" | "Ready" | "Due today" | "Upcoming" | null;
+  priority: "Overdue" | "Review request" | "Due today" | "Upcoming" | null;
 };
 export const views: { id: OrderView; label: string }[] = [
   { id: "attention", label: "Needs attention" },
@@ -44,23 +43,18 @@ export function orderRows(state: State, today: string): OrderRow[] {
         (received.get(e.orderId) || 0) +
           (e.kind === "payment" ? e.amount : -e.amount),
       );
-  const jobs = new Map(state.jobs.map((j) => [j.orderId, j]));
   return state.orders.map((order) => {
     const net = received.get(order.id) || 0,
       balance = order.total - net;
-    const job = jobs.get(order.id);
     const priority = !isActive(order)
       ? null
       : order.date < today
         ? "Overdue"
         : order.status === "Pending"
           ? "Review request"
-          : job?.checklist.includes("Food prepared") &&
-              job.checklist.includes("Packed for delivery")
-            ? "Ready"
-            : order.date === today
-              ? "Due today"
-              : "Upcoming";
+          : order.date === today
+            ? "Due today"
+            : "Upcoming";
     return {
       order,
       received: net,
@@ -161,11 +155,9 @@ export function filterRows(
         ? 1
         : row.priority === "Due today"
           ? 2
-          : row.priority === "Ready"
+          : row.priority === "Upcoming"
             ? 3
-            : row.priority === "Upcoming"
-              ? 4
-              : 5;
+            : 4;
   return rows
     .filter(
       (r) =>

@@ -111,3 +111,7 @@ Orders open in task-focused views (attention, today, upcoming, outstanding payme
 ## V1.4.1 - Contextual payment management
 
 The order drawer records customer payments inline without leaving Orders. The shared payment panel also appears in Finances for customer payments and refunds, showing the full order payment history independently of the finance date filter. Amount entry previews net received and new balance; the remaining-balance shortcut only fills the amount, never submits automatically. Receipt uploads use the existing private receipt flow. The same `entry` mutation and server-side balance/refund rules remain authoritative. Repeated attempts reuse the same transaction ID, and an unconfirmed response triggers a ledger refresh when possible. No schema or credential change is required. Rollback source: `v1.4-before-contextual-payments` (`25f07ba`).
+
+## V1.4.2 - Simplified booking operations
+
+The separate job planning, ingredient recipes, purchasing checklist, staffing assignments and manual job costing UI have been retired. Booking calendar retains service date, booking status and daily capacity, and opens the existing Orders detail drawer. Orders retain the normal status and payment workflows, and selected kitchen worksheets still print the order's dishes, delivery details and customer notes. Existing job/recipe JSON data and validation support are intentionally retained, but no longer affect the visible order priority or printed sheets. No data migration or deletion. Rollback source: `v1.4.1-before-planning-removal` (`42aba32`).

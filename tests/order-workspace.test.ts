@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { initial, type Order, type State } from "../lib/domain";
+import { initial, emptyJob, type Order, type State } from "../lib/domain";
 import {
   dateBounds,
   defaults,
@@ -135,4 +135,16 @@ test("CSV export protects spreadsheet formula cells and excludes tokens", () => 
   assert.match(csv, /"'  =1\+1"/);
   assert.match(csv, /"Not due"/);
   assert.ok(!csv.includes('"test"'));
+});
+
+test("archived job plans do not influence the active order priority", () => {
+  const state = fixture();
+  const job = emptyJob("future");
+  job.checklist = ["Food prepared", "Packed for delivery"];
+  state.jobs.push(job);
+  assert.equal(
+    orderRows(state, today).find((r) => r.order.id === "future")?.priority,
+    "Upcoming",
+  );
+  assert.equal(state.jobs.length, 1);
 });
