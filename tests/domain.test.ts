@@ -331,3 +331,39 @@ test("monthly report reconciles orders, supplier costs and payroll", () => {
   assert.equal(report.payrollPaid, 324000);
   assert.equal(report.netCash, -323500);
 });
+
+test("legacy catalogues gain demo events and menu photos without changing orders", () => {
+  const s = setup();
+  const before = structuredClone(s.orders);
+  delete (s as Partial<State>).events;
+  normalizeState(s);
+  assert.equal(s.events.length, 3);
+  assert.equal(s.menus[0].photo, "kampung-feast");
+  assert.deepEqual(s.orders, before);
+  mutate(s, "showcase", {
+    ...s.events[0],
+    title: "Updated wedding demo",
+    active: false,
+    illustrative: false,
+  });
+  assert.equal(s.events[0].title, "Updated wedding demo");
+  assert.equal(s.events[0].active, false);
+  assert.equal(s.events[0].illustrative, true);
+  assert.deepEqual(normalizeState(s).events[0], s.events[0]);
+});
+test("showcase and menu reject private receipt paths as public photography", () => {
+  const s = structuredClone(initial);
+  const privateFile = { path: "receipts/aaaa.jpg", name: "private receipt" };
+  assert.throws(() =>
+    mutate(s, "showcase", { ...s.events[0], image: privateFile }),
+  );
+  assert.throws(() => mutate(s, "menu", { ...s.menus[0], image: privateFile }));
+  const publicImage = { path: "gallery/aaaa.webp", name: "event photo" };
+  mutate(s, "showcase", {
+    ...s.events[0],
+    image: publicImage,
+    illustrative: false,
+  });
+  assert.deepEqual(s.events[0].image, publicImage);
+  assert.equal(s.events[0].illustrative, false);
+});

@@ -18,6 +18,7 @@ export async function GET(req: NextRequest) {
     }
     return json({
       menus: state.menus.filter((m) => m.active),
+      events: state.events.filter((e) => e.active),
       settings: state.settings,
     });
   } catch {

@@ -22,7 +22,10 @@ export async function POST(req: NextRequest) {
     const data = await req.formData(),
       file = data.get("file"),
       kind = data.get("kind");
-    if (!(file instanceof File) || !["qr", "receipts"].includes(String(kind)))
+    if (
+      !(file instanceof File) ||
+      !["qr", "receipts", "gallery"].includes(String(kind))
+    )
       throw Error("Choose a valid file.");
     if (!file.size || file.size > 3 * 1024 * 1024)
       throw Error("Maximum file size is 3 MB.");
@@ -73,16 +76,25 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   try {
     const qr = req.nextUrl.searchParams.get("qr") === "1";
+    const gallery = req.nextUrl.searchParams.get("gallery");
     let path = "";
     if (qr) {
       path = (await read()).state.settings.qrFile?.path || "";
+    } else if (gallery) {
+      const { state } = await read();
+      const visible = [...state.menus, ...state.events].some(
+        (x) => x.active && x.image?.path === gallery,
+      );
+      if (!visible || !/^gallery\/[a-f0-9-]+\.(png|jpg|webp)$/.test(gallery))
+        return new NextResponse("Not found", { status: 404 });
+      path = gallery;
     } else {
       if (!(await admin()))
         return new NextResponse("Sign in required", { status: 401 });
       path = req.nextUrl.searchParams.get("path") || "";
     }
     if (
-      !/^(qr|receipts)\/[a-f0-9-]+\.(png|jpg|webp|pdf)$/.test(path) ||
+      !/^(qr|receipts|gallery)\/[a-f0-9-]+\.(png|jpg|webp|pdf)$/.test(path) ||
       (qr && !path.startsWith("qr/"))
     )
       return new NextResponse("Not found", { status: 404 });

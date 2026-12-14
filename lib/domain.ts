@@ -7,7 +7,90 @@ export type Menu = {
   price: number;
   active: boolean;
   emoji: string;
+  photo?: string;
+  image?: Attachment;
 };
+export type ShowcaseEvent = {
+  id: string;
+  title: string;
+  category: string;
+  location: string;
+  guests: number;
+  description: string;
+  photo: string;
+  image?: Attachment;
+  active: boolean;
+  illustrative: boolean;
+};
+export const demoPhotos = [
+  "kampung-feast",
+  "ayam-percik",
+  "sayur-lodeh",
+  "kuih",
+  "limau",
+  "celebration",
+  "wedding",
+  "corporate",
+  "raya",
+] as const;
+const menuPhotos: Record<string, string> = {
+  m1: "kampung-feast",
+  m2: "ayam-percik",
+  m3: "sayur-lodeh",
+  m4: "kuih",
+  m5: "limau",
+  m6: "celebration",
+};
+export const demoEvents: ShowcaseEvent[] = [
+  {
+    id: "event-wedding",
+    title: "An elegant wedding reception",
+    category: "Wedding",
+    location: "Kuala Lumpur",
+    guests: 350,
+    description:
+      "A full-service banquet concept with a Malaysian buffet, coordinated serving stations and a thoughtfully arranged dining experience.",
+    photo: "wedding",
+    active: true,
+    illustrative: true,
+  },
+  {
+    id: "event-corporate",
+    title: "Corporate conference luncheon",
+    category: "Corporate",
+    location: "Petaling Jaya",
+    guests: 220,
+    description:
+      "A seamless lunch service concept for a busy conference, with efficient buffet stations, freshly prepared mains and refreshments.",
+    photo: "corporate",
+    active: true,
+    illustrative: true,
+  },
+  {
+    id: "event-raya",
+    title: "Hari Raya community open house",
+    category: "Open house",
+    location: "Shah Alam",
+    guests: 500,
+    description:
+      "An outdoor festive gathering concept with traditional Malaysian dishes, multiple serving stations and a comfortable covered dining area.",
+    photo: "raya",
+    active: true,
+    illustrative: true,
+  },
+];
+export function photoUrl(
+  item: { photo?: string; image?: Attachment; id?: string },
+  admin = false,
+) {
+  if (item.image)
+    return `/api/files?${admin ? "path" : "gallery"}=${encodeURIComponent(item.image.path)}`;
+  const key = item.photo || (item.id && menuPhotos[item.id]);
+  return key && (demoPhotos as readonly string[]).includes(key)
+    ? `/demo/${key}.webp`
+    : "/demo/celebration.webp";
+}
+
 export type Order = {
   id: string;
   token: string;
@@ -134,6 +217,7 @@ export type Settings = {
 };
 export type State = {
   menus: Menu[];
+  events: ShowcaseEvent[];
   orders: Order[];
   entries: Entry[];
   bills: Bill[];
@@ -146,6 +230,7 @@ export const initial: State = {
   menus: [
     {
       id: "m1",
+      photo: "kampung-feast",
       name: "Kampung feast",
       description:
         "Fragrant rice, ayam masak merah, seasonal vegetables and sambal. A generous crowd favourite.",
@@ -156,6 +241,7 @@ export const initial: State = {
     },
     {
       id: "m2",
+      photo: "ayam-percik",
       name: "Grilled chicken bowl",
       description: "Smoky chicken, herbed rice and a crisp garden salad.",
       category: "Mains",
@@ -165,6 +251,7 @@ export const initial: State = {
     },
     {
       id: "m3",
+      photo: "sayur-lodeh",
       name: "Garden table",
       description:
         "Colourful vegetables, aromatic rice and a rich coconut curry. Vegetarian.",
@@ -175,6 +262,7 @@ export const initial: State = {
     },
     {
       id: "m4",
+      photo: "kuih",
       name: "Kuih selection",
       description:
         "A little sweetness for the table. Three assorted pieces per person.",
@@ -185,6 +273,7 @@ export const initial: State = {
     },
     {
       id: "m5",
+      photo: "limau",
       name: "Fresh lime cooler",
       description:
         "Fresh lime, a touch of sweetness and plenty of refreshment.",
@@ -195,6 +284,7 @@ export const initial: State = {
     },
     {
       id: "m6",
+      photo: "celebration",
       name: "Celebration spread",
       description:
         "Rice, two mains, vegetables, dessert and a refreshing drink.",
@@ -204,6 +294,7 @@ export const initial: State = {
       emoji: "🍱",
     },
   ],
+  events: structuredClone(demoEvents),
   orders: [],
   entries: [],
   bills: [],
@@ -227,6 +318,11 @@ export const attachmentSchema = z.object({
   path: z.string().regex(/^(qr|receipts)\/[a-f0-9-]+\.(png|jpg|webp|pdf)$/),
   name: text,
 });
+const galleryImageSchema = z.object({
+  path: z.string().regex(/^gallery\/[a-f0-9-]+\.(png|jpg|webp)$/),
+  name: text,
+});
+const photoSchema = z.enum(demoPhotos);
 const nonnegative = z.number().int().min(0).max(100000000);
 const day = z
   .string()
@@ -281,6 +377,9 @@ export function normalizeState(value: State): State {
   s.bills ??= [];
   s.suppliers ??= [];
   s.workers ??= [];
+  s.events ??= structuredClone(demoEvents);
+  for (const m of s.menus)
+    if (!m.photo && menuPhotos[m.id]) m.photo = menuPhotos[m.id];
   s.entries ??= [];
   for (const b of s.bills) {
     if (b.kind === "supplier") {
@@ -519,11 +618,32 @@ export function mutate(s: State, action: string, data: unknown) {
         price: amount,
         active: z.boolean(),
         emoji: z.string().max(10),
+        photo: photoSchema.optional(),
+        image: galleryImageSchema.optional(),
       })
       .parse(v);
     const i = s.menus.findIndex((x) => x.id === m.id);
     if (i < 0) s.menus.push(m);
     else s.menus[i] = m;
+  } else if (action === "showcase") {
+    const event = z
+      .object({
+        id: text,
+        title: text,
+        category: text,
+        location: text,
+        guests: z.number().int().min(1).max(100000),
+        description: z.string().trim().min(1).max(1000),
+        photo: photoSchema,
+        image: galleryImageSchema.optional(),
+        active: z.boolean(),
+        illustrative: z.boolean(),
+      })
+      .parse(v);
+    if (!event.image) event.illustrative = true;
+    const i = s.events.findIndex((e) => e.id === event.id);
+    if (i === -1) s.events.push(event);
+    else s.events[i] = event;
   } else if (action === "status") {
     const { id, status } = z
       .object({

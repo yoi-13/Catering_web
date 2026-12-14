@@ -8,6 +8,7 @@ import {
   PayrollWorkspace,
 } from "./Accounting";
 import { Reports } from "./Reports";
+import { EventShowcase, ShowcaseManager, PhotoPicker } from "./Showcase";
 import type { Attachment } from "@/lib/domain";
 import {
   ArrowUpRight,
@@ -38,6 +39,7 @@ import {
   money,
   today,
   normalizeState,
+  photoUrl,
   type State,
   type Order,
   type Menu,
@@ -70,6 +72,7 @@ const nav = [
   ["Payroll", Users],
   ["Reports", Download],
   ["Settings", Settings],
+  ["Event showcase", CalendarDays],
 ] as const;
 export default function App({ connected }: { connected: boolean }) {
   const [confirmOrder, setConfirmOrder] = useState<Order | null>(null);
@@ -88,6 +91,7 @@ export default function App({ connected }: { connected: boolean }) {
     null,
   );
   const [edit, setEdit] = useState<Menu | null>(null);
+  const [menuUploading, setMenuUploading] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
@@ -128,6 +132,7 @@ export default function App({ connected }: { connected: boolean }) {
           if (raw) setState(normalizeState(JSON.parse(raw)));
         }
         const fragment = location.hash.slice(1);
+        if (fragment === "events") setView("events");
         if (fragment.startsWith("track=")) {
           setView("track");
           const t = fragment.slice(6);
@@ -184,7 +189,12 @@ export default function App({ connected }: { connected: boolean }) {
   const go = (v: string) => {
     setView(v);
     setNotice("");
-    if (v !== "track") history.replaceState(null, "", location.pathname);
+    if (v !== "track")
+      history.replaceState(
+        null,
+        "",
+        location.pathname + (v === "events" ? "#events" : ""),
+      );
     window.scrollTo({ top: 0, behavior: "instant" });
   };
   const navigate = (name: string) => {
@@ -448,9 +458,9 @@ export default function App({ connected }: { connected: boolean }) {
               className={mobileNav ? "workspace-nav is-open" : "workspace-nav"}
             >
               {[
-                { label: "Workspace", links: nav.slice(0, 3) },
+                { label: "Workspace", links: [...nav.slice(0, 3), nav[8]] },
                 { label: "Business", links: nav.slice(3, 7) },
-                { label: "Preferences", links: nav.slice(7) },
+                { label: "Preferences", links: nav.slice(7, 8) },
               ].map(({ label, links }) => (
                 <div className="nav-group" key={label}>
                   <p className="sidebar-label">{label}</p>
@@ -523,6 +533,8 @@ export default function App({ connected }: { connected: boolean }) {
                             "Manage dishes and packages customers can order.",
                           Finances:
                             "Track money received, refunds and business expenses.",
+                          "Event showcase":
+                            "Publish event examples, photos and details on your public website.",
                           Suppliers: "Manage invoices and supplier payments.",
                           Payroll:
                             "Manage worker profiles and salary payments.",
@@ -538,6 +550,7 @@ export default function App({ connected }: { connected: boolean }) {
                 {section === "Menus" && (
                   <button
                     className="primary"
+                    disabled={menuUploading}
                     onClick={() =>
                       setEdit({
                         id: uid(),
@@ -546,7 +559,8 @@ export default function App({ connected }: { connected: boolean }) {
                         category: "Mains",
                         price: 1000,
                         active: true,
-                        emoji: "🍽️",
+                        emoji: "",
+                        photo: "celebration",
                       })
                     }
                   >
@@ -882,9 +896,11 @@ export default function App({ connected }: { connected: boolean }) {
                 <>
                   {edit && (
                     <form
+                      key={edit.id}
                       className="panel editor"
                       onSubmit={(e) => {
                         const f = form(e);
+                        if (menuUploading) return;
                         run(async () => {
                           await change("menu", {
                             ...edit,
@@ -892,7 +908,7 @@ export default function App({ connected }: { connected: boolean }) {
                             description: f.description,
                             category: f.category,
                             price: Math.round(Number(f.price) * 100),
-                            emoji: f.emoji,
+                            emoji: edit.emoji || "",
                             active: f.active === "on",
                           });
                           setEdit(null);
@@ -905,6 +921,7 @@ export default function App({ connected }: { connected: boolean }) {
                           type="button"
                           className="icon-button"
                           onClick={() => setEdit(null)}
+                          disabled={menuUploading}
                           aria-label="Close menu editor"
                         >
                           <X />
@@ -920,11 +937,6 @@ export default function App({ connected }: { connected: boolean }) {
                           min="0.01"
                           value={edit.price / 100}
                         />
-                        <Field
-                          label="Menu symbol"
-                          name="emoji"
-                          value={edit.emoji}
-                        />
                       </div>
                       <label>
                         Description
@@ -933,8 +945,20 @@ export default function App({ connected }: { connected: boolean }) {
                           defaultValue={edit.description}
                         />
                       </label>
-                      <div className="row">
-                        <select name="category" defaultValue={edit.category}>
+                      <PhotoPicker
+                        value={edit}
+                        connected={connected}
+                        onPending={setMenuUploading}
+                        onChange={(p) =>
+                          setEdit((old) => (old ? { ...old, ...p } : old))
+                        }
+                      />
+                      <div className="row top-space">
+                        <select
+                          aria-label="Menu category"
+                          name="category"
+                          defaultValue={edit.category}
+                        >
                           {["Packages", "Mains", "Desserts", "Drinks"].map(
                             (x) => (
                               <option key={x}>{x}</option>
@@ -949,7 +973,10 @@ export default function App({ connected }: { connected: boolean }) {
                           />{" "}
                           Available to order
                         </label>
-                        <button className="primary" disabled={busy}>
+                        <button
+                          className="primary"
+                          disabled={busy || menuUploading}
+                        >
                           Save menu
                         </button>
                       </div>
@@ -958,7 +985,11 @@ export default function App({ connected }: { connected: boolean }) {
                   <div className="menu-grid">
                     {state.menus.map((m) => (
                       <div className="panel menu-admin" key={m.id}>
-                        <span className="menu-emoji">{m.emoji}</span>
+                        <img
+                          className="admin-menu-photo"
+                          src={photoUrl(m, true)}
+                          alt={m.name}
+                        />
                         <div>
                           <small className="eyebrow">{m.category}</small>
                           <h3>{m.name}</h3>
@@ -978,6 +1009,15 @@ export default function App({ connected }: { connected: boolean }) {
                     ))}
                   </div>
                 </>
+              )}
+              {section === "Event showcase" && (
+                <ShowcaseManager
+                  events={state.events}
+                  connected={connected}
+                  busy={busy}
+                  change={change}
+                  run={run}
+                />
               )}
               {section === "Finances" && (
                 <>
@@ -1351,6 +1391,12 @@ export default function App({ connected }: { connected: boolean }) {
                 Our menu
               </button>
               <button
+                className={view === "events" ? "active" : ""}
+                onClick={() => go("events")}
+              >
+                Events
+              </button>
+              <button
                 className={view === "track" ? "active" : ""}
                 onClick={() => {
                   setResult(null);
@@ -1376,23 +1422,48 @@ export default function App({ connected }: { connected: boolean }) {
           <main className="public-main">
             {view === "shop" && (
               <>
-                <section className="shop-intro">
-                  <div>
-                    <h1>Order catering for your event</h1>
+                <section className="modern-hero">
+                  <div className="modern-hero-copy">
+                    <h1>
+                      Malaysian flavours.
+                      <br />
+                      Memorable gatherings.
+                    </h1>
                     <p>
-                      Choose dishes or packages, select your servings, then tell
-                      us about your event.
+                      Thoughtfully prepared catering for weddings, corporate
+                      events and celebrations. Choose your menu and plan your
+                      event in one place.
                     </p>
-                  </div>
-                  <div className="booking-info">
-                    <CalendarDays size={22} />
-                    <div>
-                      <b>Booking requirements</b>
-                      <span>
-                        Minimum {state.settings.minPax} guests ·{" "}
-                        {state.settings.leadDays} days' notice
-                      </span>
+                    <div className="row wrap">
+                      <button
+                        className="primary"
+                        onClick={() =>
+                          document
+                            .getElementById("menu")
+                            ?.scrollIntoView({ behavior: "smooth" })
+                        }
+                      >
+                        Explore menu <ArrowRight size={17} />
+                      </button>
+                      <button
+                        className="hero-link"
+                        onClick={() => go("events")}
+                      >
+                        View events <ArrowUpRight size={16} />
+                      </button>
                     </div>
+                    <div className="hero-requirements">
+                      <CalendarDays size={18} /> Minimum {state.settings.minPax}{" "}
+                      guests <span>·</span> {state.settings.leadDays} days'
+                      notice
+                    </div>
+                  </div>
+                  <div className="modern-hero-image">
+                    <img
+                      src="/demo/celebration.webp"
+                      alt="Malaysian catering spread with nasi minyak, rendang and kuih"
+                      fetchPriority="high"
+                    />
                   </div>
                 </section>
                 <section id="menu" className="menu-section">
@@ -1423,10 +1494,14 @@ export default function App({ connected }: { connected: boolean }) {
                     )}
                   </div>
                   <div className="menu-grid">
-                    {shopItems.map((m, i) => (
+                    {shopItems.map((m) => (
                       <article className="food-card" key={m.id}>
-                        <div className={"food-art tone-" + (i % 4)}>
-                          <span>{m.emoji}</span>
+                        <div className="food-art">
+                          <img
+                            src={photoUrl(m)}
+                            alt={`${m.name} — illustrative serving suggestion`}
+                            loading="lazy"
+                          />
                           <small>{m.category}</small>
                         </div>
                         <div className="food-body">
@@ -1492,7 +1567,11 @@ export default function App({ connected }: { connected: boolean }) {
                     text="Try a different category or search term."
                   />
                 )}
+                <EventShowcase events={state.events} go={go} compact />
               </>
+            )}
+            {view === "events" && (
+              <EventShowcase events={state.events} go={go} />
             )}
             {view === "checkout" && (
               <>
@@ -1765,8 +1844,8 @@ export default function App({ connected }: { connected: boolean }) {
             <a className="brand" onClick={() => go("shop")}>
               <Leaf size={22} /> gather.
             </a>
-            <span>{state.settings.company} · Made for sharing.</span>
-            <span>Experimental V1</span>
+            <span>{state.settings.company} · Malaysian catering</span>
+            <span>Demo website · illustrative imagery</span>
           </footer>
           {count > 0 && view === "shop" && (
             <div className="sticky-cart">

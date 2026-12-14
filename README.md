@@ -69,8 +69,8 @@ The application uses standard Node.js and can run on your own server with `npm c
 - This is an experiment, not a production accounting or payroll system.
 - Shared data is stored as one versioned JSON aggregate in PostgreSQL. Optimistic compare-and-swap updates prevent overwriting concurrent changes. This is simple and portable for small tests; split it into normalized tables and paginated queries before larger workloads. The internal audit list retains only the latest 500 mutations.
 - There is one administrator account configured by environment variables. No staff roles, email notifications, gateway webhooks, password recovery or automated bank reconciliation yet.
-- QR images and receipt/invoice attachments are uploaded to private Supabase storage. Receipts accept images or PDF up to 3 MB and require administrator access; only the saved merchant QR image is publicly viewable. Browser printing creates an order summary; generated payment-receipt PDFs are not implemented.
-- Menus use illustrative emoji artwork. Packages are individually priced catalogue entries; configurable component bundles and photo uploads are future work.
+- QR images and receipt/invoice attachments are uploaded to private Supabase storage. Receipts accept images or PDF up to 3 MB and require administrator access; only the saved merchant QR and published gallery images are publicly viewable. Browser printing creates an order summary; generated payment-receipt PDFs are not implemented.
+- Menus use illustrative photography or administrator-uploaded images. Packages are individually priced catalogue entries; configurable component bundles are future work.
 - Payroll calculates permanent monthly salaries and part-time hourly, daily or per-event earnings, plus entered overtime, bonuses, allowances and advances minus deductions. Statutory deduction rules, leave proration and worker assignment scheduling are not automated.
 - Prices are in MYR. Dates and report cutoffs use UTC. Delivery fees, taxes, service-area rules and formal financial statements are not implemented.
 - Client demo state can be edited through developer tools. Connected mode enforces the rules on the server.
@@ -88,3 +88,10 @@ Suppliers and Payroll now use one profile card per supplier or worker. Supplier 
 Reports provides a monthly management view of order value, received money, supplier payments, payroll, other expenses, outstanding balances, guests and net cash movement. The full report, orders, supplier section and payroll section can be printed independently.
 
 Confirmation applies only to pending orders and requires money received unless the order was already fully paid. Repeated confirmation with the same payment ID does not duplicate the transaction. Existing confirmed orders are not retroactively marked paid.
+
+## V1.2 - Visual storefront and event showcase
+
+- The storefront includes nine locally hosted, generated Malaysian food and event photographs. The three sample event records are illustrative demo concepts, not real client projects.
+- Admin **Menus** allows selection of a demo photo or upload of an image. **Event showcase** lets admins create/edit event details, select or upload an image, and publish/hide each entry; custom uploaded imagery can be designated as illustrative or actual.
+- Existing Supabase JSON state is normalized on read to add demo event records and default menu photography only when absent. No SQL migration or credential change is needed. Existing orders and pricing are preserved.
+- Gallery uploads remain in the private documents bucket. Public image requests are served only for images referenced by published items or events; private receipts are not valid gallery images. Local demo mode supports selecting the built-in photos, but not uploading new images.
