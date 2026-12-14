@@ -115,3 +115,7 @@ The order drawer records customer payments inline without leaving Orders. The sh
 ## V1.4.2 - Simplified booking operations
 
 The separate job planning, ingredient recipes, purchasing checklist, staffing assignments and manual job costing UI have been retired. Booking calendar retains service date, booking status and daily capacity, and opens the existing Orders detail drawer. Orders retain the normal status and payment workflows, and selected kitchen worksheets still print the order's dishes, delivery details and customer notes. Existing job/recipe JSON data and validation support are intentionally retained, but no longer affect the visible order priority or printed sheets. No data migration or deletion. Rollback source: `v1.4.1-before-planning-removal` (`42aba32`).
+
+## V1.5 - Premium Hospitality identity
+
+Burgundy, warm ivory and champagne-gold design tokens replace the previous green brand. Public headings use Cormorant Garamond with a Georgia fallback, while the administrator workspace retains its readable sans-serif typography. The leaf mark is replaced with a serving bell. Existing realistic food photography, layouts, order/payment workflows, showcase settings and database data are unchanged. Green remains available for semantic success/received-payment states. Rollback source: `v1.4.2-before-premium-theme` (`2abcbf3`).

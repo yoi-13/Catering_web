@@ -20,7 +20,7 @@ import {
   Plus,
   Minus,
   ShoppingBag,
-  Leaf,
+  ConciergeBell,
   LayoutDashboard,
   UtensilsCrossed,
   ClipboardList,
@@ -421,7 +421,7 @@ export default function App({ connected }: { connected: boolean }) {
   if (!ready)
     return (
       <main className="loading">
-        <Leaf />
+        <ConciergeBell />
         <h2>Setting the table…</h2>
       </main>
     );
@@ -465,7 +465,7 @@ export default function App({ connected }: { connected: boolean }) {
           <aside>
             <a className="brand" onClick={() => go("shop")}>
               <span className="brand-icon">
-                <Leaf size={22} />
+                <ConciergeBell size={22} />
               </span>
               gather<span className="brand-dot">.</span>
             </a>
@@ -1323,7 +1323,7 @@ export default function App({ connected }: { connected: boolean }) {
           <header className="public-header">
             <a className="brand" onClick={() => go("shop")}>
               <span className="brand-icon">
-                <Leaf size={22} />
+                <ConciergeBell size={22} />
               </span>
               gather<span className="brand-dot">.</span>
             </a>
@@ -1740,7 +1740,7 @@ export default function App({ connected }: { connected: boolean }) {
             {view === "login" && (
               <div className="login-grid">
                 <div className="login-intro">
-                  <Leaf size={45} />
+                  <ConciergeBell size={45} />
                   <h1>
                     Welcome back
                     <br />
@@ -1786,7 +1786,7 @@ export default function App({ connected }: { connected: boolean }) {
           </main>
           <footer>
             <a className="brand" onClick={() => go("shop")}>
-              <Leaf size={22} /> gather.
+              <ConciergeBell size={22} /> gather.
             </a>
             <span>{state.settings.company} · Malaysian catering</span>
             <span>Demo website · illustrative imagery</span>
