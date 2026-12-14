@@ -3381,14 +3381,258 @@ footer {
     padding: 7px 5px;
   }
   .recipe-list > div {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(
-        54px,
-        0.5fr
-      ) auto;
+    grid-template-columns:
+      minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(54px, 0.5fr)
+      auto;
     gap: 4px;
   }
   .job-purchases > div {
     grid-template-columns: 18px minmax(0, 1fr) minmax(0, 0.8fr) auto;
     gap: 4px;
+  }
+}
+/* Responsive layout maintenance (V1.3.1). The available card width, not the
+   viewport width, determines how many fields fit on a row. */
+.two-col,
+.three-col {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 14px 18px;
+}
+.two-col > *,
+.three-col > *,
+.panel,
+.profile-card,
+.profile-detail,
+.record-form,
+.payment-inline,
+.report-table,
+.report-row > *,
+.row > div,
+.panel-heading > div,
+.profile-heading > div:first-child {
+  min-width: 0;
+}
+.two-col > label,
+.three-col > label {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.two-col > label > :is(input, select, textarea),
+.three-col > label > :is(input, select, textarea) {
+  margin-top: auto;
+}
+.record-form > .two-col > label,
+.record-form > .three-col > label,
+.compact-form > .two-col > label,
+.compact-form > .three-col > label {
+  margin-bottom: 0;
+}
+/* Open workflows have the whole workspace width; closed profiles stay compact. */
+.profile-grid > .profile-card:has(.record-form, details[open]) {
+  grid-column: 1 / -1;
+}
+.profile-heading,
+.profile-metrics,
+.record-details summary {
+  flex-wrap: wrap;
+}
+.profile-heading h3,
+.profile-heading p,
+.profile-total strong,
+.profile-metrics span,
+.record-details summary span,
+.pay-run,
+.mini-table > div,
+.report-row,
+.line-items > div,
+.event-meta,
+.ops-booking,
+.job-editor p,
+.order-details p,
+.badge,
+.menu-admin h3,
+.menu-admin p,
+.showcase-copy h3,
+.showcase-copy p {
+  overflow-wrap: anywhere;
+}
+.profile-total {
+  max-width: 100%;
+}
+.profile-metrics {
+  gap: 12px 24px;
+}
+.record-form {
+  container-type: inline-size;
+}
+.bill-line {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(
+      70px,
+      1fr
+    ) auto;
+  align-items: end;
+}
+.bill-line > label {
+  margin: 0;
+  min-width: 0;
+}
+.bill-line > b {
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+.bill-line > button {
+  align-self: end;
+}
+.bill-line > :is(input, select, label) {
+  min-width: 0;
+}
+@container (max-width: 620px) {
+  .bill-line {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .bill-line > :first-child {
+    grid-column: 1 / -1;
+  }
+  .bill-line > button {
+    justify-self: end;
+  }
+}
+.report-table {
+  overflow-x: auto;
+}
+.report-row,
+.report-row.five {
+  min-width: 720px;
+}
+.report-row {
+  font-size: 12px;
+}
+.report-table-head {
+  font-size: 10px;
+}
+.pay-run {
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+}
+.panel-heading,
+.page-title,
+.report-heading,
+.section-heading,
+.showcase-cta {
+  flex-wrap: wrap;
+}
+.row > svg,
+button > svg,
+.event-meta svg,
+.ops-booking svg {
+  flex-shrink: 0;
+}
+.ops-metrics > div {
+  min-width: 0;
+  margin-bottom: 0;
+}
+.ops-booking .badge {
+  flex-shrink: 0;
+}
+.job-cost-row > span {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .panel,
+  .profile-card {
+    padding: 18px;
+  }
+  .record-form,
+  .payment-inline {
+    padding: 14px;
+  }
+  .bill-line {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bill-line > :first-child {
+    grid-column: 1 / -1;
+  }
+  .profile-card .danger-button {
+    margin-left: 0;
+  }
+  .panel-heading > .badge {
+    max-width: 100%;
+  }
+  .pay-run {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pay-run .danger-button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .job-cost-grid > b {
+    overflow-wrap: anywhere;
+  }
+  .ops-booking {
+    flex-wrap: wrap;
+  }
+  .ops-booking > div {
+    flex-basis: 100%;
+  }
+  .ops-booking > svg {
+    margin-left: auto;
+  }
+}
+@media (max-width: 480px) {
+  .panel,
+  .profile-card {
+    padding: 14px;
+  }
+  .record-form,
+  .payment-inline {
+    padding: 12px;
+  }
+  .two-col,
+  .three-col {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .record-form .row,
+  .payment-inline .row {
+    flex-wrap: wrap;
+  }
+  .ops-day {
+    min-height: 46px;
+  }
+  .job-purchases > div,
+  .recipe-list > div {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .job-purchases > div > input[type="checkbox"] {
+    grid-column: 1 / -1;
+  }
+  .recipe-list > div > input:first-child {
+    grid-column: 1 / -1;
+  }
+  .food-body .row {
+    flex-wrap: wrap;
+  }
+  .report-row,
+  .report-row.five {
+    min-width: 680px;
+  }
+}
+@media print {
+  .report-row,
+  .report-row.five {
+    min-width: 0;
+    font-size: 10px;
+  }
+  .report-table-head {
+    font-size: 8px;
+  }
+  .report-table {
+    overflow: visible;
   }
 }

@@ -1675,8 +1675,15 @@ function WorkerCard({
             >
               <h4>Record payroll payment</h4>
               <p className="muted">
-                Base {money(worker.defaultRate)} per {worker.basis}. Add only
-                the adjustments for this pay run.
+                Base rate: {money(worker.defaultRate)}{" "}
+                {worker.basis === "monthly"
+                  ? "per month"
+                  : worker.basis === "hourly"
+                    ? "per hour"
+                    : worker.basis === "daily"
+                      ? "per day"
+                      : "per job"}
+                . Add only the adjustments for this pay run.
               </p>
               <div className="three-col">
                 <Input
@@ -1697,7 +1704,7 @@ function WorkerCard({
                   name="periodEnd"
                   label="Period end"
                   type="date"
-                  value={month + "-28"}
+                  value={`${month}-${new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()}`}
                 />
               </div>
               <div className="three-col">
@@ -1723,7 +1730,7 @@ function WorkerCard({
                 />
                 <Input
                   name="overtimeRate"
-                  label="OT rate / hour (RM)"
+                  label="Overtime rate (RM/hr)"
                   type="number"
                   step="0.01"
                   min="0"
