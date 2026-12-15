@@ -28,7 +28,10 @@ import {
 } from "@/lib/order-workspace";
 import CustomerPaymentPanel from "./CustomerPaymentPanel";
 
+import { Documents } from "./Documents";
+import type { Edit } from "./WorkspaceV2";
 type Props = {
+  start: (e: Edit) => void;
   state: State;
   busy: boolean;
   notice: string;
@@ -86,6 +89,7 @@ export default function OrdersWorkspace({
   notice,
   initialStatus,
   initialOrderId,
+  start,
   onConfirm,
   onStatus,
   connected,
@@ -536,6 +540,7 @@ export default function OrdersWorkspace({
         </section>
         {active && (
           <OrderDrawer
+            start={start}
             key={active.order.id}
             row={active}
             state={state}
@@ -601,6 +606,7 @@ function OrderDrawer({
   busy,
   notice,
   close,
+  start,
   onConfirm,
   onStatus,
   connected,
@@ -702,15 +708,49 @@ function OrderDrawer({
         {tab === "details" && (
           <>
             <section>
+              <div className="v2">
+                <Documents s={state} o={o} />
+                <div className="vline">
+                  {next && (
+                    <button
+                      className="secondary"
+                      onClick={() => start({ old: o })}
+                    >
+                      Amend order
+                    </button>
+                  )}
+                  <button
+                    className="text-button"
+                    onClick={() => start({ repeat: o })}
+                  >
+                    Reorder
+                  </button>
+                </div>
+              </div>
               <h3>Customer & delivery</h3>
               <dl className="order-detail-info">
                 <div>
                   <dt>Phone</dt>
-                  <dd>{o.phone}</dd>
+                  <dd>
+                    <a href={"tel:" + o.phone.replace(/[^+0-9]/g, "")}>
+                      {o.phone}
+                    </a>
+                  </dd>
                 </div>
                 <div>
                   <dt>Address</dt>
-                  <dd>{o.address}</dd>
+                  <dd>
+                    <a
+                      target="_blank"
+                      rel="noreferrer"
+                      href={
+                        "https://www.google.com/maps/search/?api=1&query=" +
+                        encodeURIComponent(o.address)
+                      }
+                    >
+                      {o.address} ↗
+                    </a>
+                  </dd>
                 </div>
                 {o.note && (
                   <div>
@@ -732,6 +772,10 @@ function OrderDrawer({
                   </div>
                 ))}
               </div>
+              <p>
+                Delivery {money(o.delivery ?? 0)} · Discount{" "}
+                {money(o.discount ?? 0)}
+              </p>
               <div className="order-detail-totals">
                 <div>
                   <b>Order total</b>
@@ -740,6 +784,26 @@ function OrderDrawer({
               </div>
             </section>
           </>
+        )}
+        {tab === "details" && (
+          <details className="v2">
+            <summary>Order activity</summary>
+            {state.audit
+              .filter((a) => a.target === o.id)
+              .map((a, i) => (
+                <div key={i}>
+                  <b>
+                    {a.action} · {a.actor} ·{" "}
+                    {new Date(a.at).toLocaleString("en-MY", {
+                      timeZone: "Asia/Kuala_Lumpur",
+                    })}
+                  </b>
+                  {a.changes?.map((c, j) => (
+                    <p key={j}>{c}</p>
+                  ))}
+                </div>
+              ))}
+          </details>
         )}
         {tab === "payments" && (
           <CustomerPaymentPanel

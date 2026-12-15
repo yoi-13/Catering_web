@@ -1,3 +1,4 @@
+import { malaysiaDay } from "./order-workspace";
 import { z } from "zod";
 export type Menu = {
   id: string;
@@ -100,6 +101,9 @@ export function photoUrl(
 }
 
 export type Order = {
+  delivery?: number;
+  discount?: number;
+  version?: number;
   id: string;
   token: string;
   created: string;
@@ -299,7 +303,21 @@ export type State = {
   suppliers: Supplier[];
   workers: Worker[];
   settings: Settings;
-  audit: { at: string; action: string }[];
+  quotes?: Order[];
+  archive?: {
+    at: string;
+    action: string;
+    record: unknown;
+    parent?: string;
+    entries: Entry[];
+  }[];
+  audit: {
+    at: string;
+    action: string;
+    actor?: string;
+    target?: string;
+    changes?: string[];
+  }[];
 };
 export const initial: State = {
   menus: [
@@ -425,7 +443,7 @@ export const checkout = z.object({
     .max(50),
 });
 export function today() {
-  return new Date().toISOString().slice(0, 10);
+  return malaysiaDay();
 }
 export function money(cents: number) {
   return new Intl.NumberFormat("en-MY", {
@@ -552,20 +570,22 @@ export function normalizeState(value: State): State {
   return s;
 }
 
-export function monthlyReport(s: State, month: string) {
+export function monthlyReport(s: State, month: string, from = "", to = "") {
+  const include = (date: string) =>
+    from && to ? date >= from && date <= to : date.startsWith(month);
   normalizeState(s);
   const orders = s.orders.filter(
-    (o) => o.date.startsWith(month) && o.status !== "Cancelled",
+    (o) => include(o.date) && o.status !== "Cancelled",
   );
-  const entries = s.entries.filter((e) => e.date.startsWith(month));
+  const entries = s.entries.filter((e) => include(e.date));
   const supplierTransactions = s.suppliers.flatMap((supplier) =>
     supplier.transactions
-      .filter((transaction) => transaction.invoiceDate.startsWith(month))
+      .filter((transaction) => include(transaction.invoiceDate))
       .map((transaction) => ({ supplier, transaction })),
   );
   const payroll = s.workers.flatMap((worker) =>
     worker.payments
-      .filter((payment) => payment.date.startsWith(month))
+      .filter((payment) => include(payment.date))
       .map((payment) => ({ worker, payment })),
   );
   const received = entries.reduce(
@@ -606,9 +626,32 @@ export function monthlyReport(s: State, month: string) {
     guests: orders.reduce((sum, o) => sum + o.pax, 0),
   };
 }
+export function earliestDay(s: State) {
+  const d = new Date(today() + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + s.settings.leadDays);
+  return d.toISOString().slice(0, 10);
+}
+export function available(s: State, date: string, pax: number) {
+  return (
+    day.safeParse(date).success &&
+    date >= earliestDay(s) &&
+    Number.isInteger(pax) &&
+    pax >= s.settings.minPax &&
+    pax <= 10000 &&
+    s.orders.reduce(
+      (n, o) => n + (o.status !== "Cancelled" && o.date === date ? o.pax : 0),
+      pax,
+    ) <= s.settings.capacity
+  );
+}
 export function place(s: State, input: unknown, id: string, token: string) {
   const v = checkout.parse(input);
-  const earliest = new Date();
+  const prior = s.orders.find((o) => o.id === id);
+  if (prior) {
+    if (prior.token === token) return prior;
+    throw Error("Order reference already used.");
+  }
+  const earliest = new Date(today() + "T00:00:00Z");
   earliest.setUTCHours(0, 0, 0, 0);
   earliest.setUTCDate(earliest.getUTCDate() + s.settings.leadDays);
   if (new Date(v.date) < earliest)
@@ -643,11 +686,213 @@ export function place(s: State, input: unknown, id: string, token: string) {
     status: "Pending",
   };
   s.orders.unshift(order);
+  s.audit.unshift({
+    at: order.created,
+    action: "checkout",
+    target: id,
+    actor: "Customer",
+  });
   return order;
 }
-export function mutate(s: State, action: string, data: unknown) {
+export function manualOrder(
+  s: State,
+  input: unknown,
+  id: string,
+  token: string,
+  actor = "Owner",
+) {
+  const v = checkout
+    .extend({
+      delivery: nonnegative,
+      discount: nonnegative,
+      deposit: nonnegative,
+      version: z.number().int().nonnegative(),
+      draft: z.boolean(),
+      total: nonnegative,
+    })
+    .parse(input);
+  const original = s.orders.find((o) => o.id === id),
+    quote = s.quotes?.find((o) => o.id === id),
+    old = original ?? quote;
+  if (
+    (old?.version ?? 0) !== v.version ||
+    (original &&
+      (v.draft || ["Cancelled", "Completed"].includes(original.status)))
+  )
+    throw Error("Order changed or closed. Reopen it before editing.");
+  if (v.deposit && (original || v.draft))
+    throw Error("Record payments on the order, not a draft.");
+  const copy = {
+    ...s,
+    audit: [],
+    orders: s.orders.filter((o) => o.id !== id),
+    settings: {
+      ...s.settings,
+      leadDays: 0,
+      capacity: v.draft ? Number.MAX_SAFE_INTEGER : s.settings.capacity,
+    },
+    menus: [...s.menus],
+  };
+  for (const i of old?.items ?? []) {
+    const key = i.menuId ?? s.menus.find((m) => m.name === i.name)?.id;
+    if (!key) continue;
+    copy.menus = [
+      {
+        id: key,
+        name: i.name,
+        price: i.price,
+        active: true,
+        description: "",
+        category: "",
+        emoji: "",
+      },
+      ...copy.menus,
+    ];
+  }
+  const o = place(copy, v, id, old?.token ?? token);
+  o.total += v.delivery - v.discount;
+  if (o.total !== v.total || o.total <= 0 || o.total < paid(s, id) + v.deposit)
+    throw Error(
+      "Check prices, discount and payments. Refund any overpayment first.",
+    );
+  o.created = old?.created ?? o.created;
+  o.delivery = v.delivery;
+  o.discount = v.discount;
+  o.version = v.version + 1;
+  o.status = v.draft
+    ? "Draft"
+    : (original?.status ?? (v.deposit ? "Confirmed" : "Pending"));
+  const changes = (
+    [
+      "name",
+      "phone",
+      "address",
+      "date",
+      "time",
+      "pax",
+      "note",
+      "method",
+      "items",
+      "discount",
+      "delivery",
+      "total",
+      "status",
+    ] as const
+  )
+    .filter((k) => JSON.stringify(old?.[k]) !== JSON.stringify(o[k]))
+    .map(
+      (k) =>
+        k +
+        ": " +
+        JSON.stringify(old?.[k] ?? "-") +
+        " → " +
+        JSON.stringify(o[k]),
+    );
+  if (v.deposit) {
+    if (s.entries.some((e) => e.id === "initial-" + id))
+      throw Error("Deposit already recorded.");
+    s.entries.unshift({
+      id: "initial-" + id,
+      date: today(),
+      kind: "payment",
+      orderId: id,
+      amount: v.deposit,
+      category: { cash: "Cash", transfer: "Bank transfer", qr: "QR payment" }[
+        v.method
+      ],
+      reference: "",
+      note: "Opening deposit",
+    });
+  }
+  s.quotes = (s.quotes ?? []).filter((q) => q.id !== id);
+  if (v.draft) s.quotes.unshift(o);
+  else s.orders = [o, ...s.orders.filter((x) => x.id !== id)];
+  s.audit.unshift({
+    at: new Date().toISOString(),
+    action: v.draft ? "quotation" : original ? "amend" : "create",
+    actor,
+    target: id,
+    changes,
+  });
+  return o;
+}
+export function mutate(
+  s: State,
+  action: string,
+  data: unknown,
+  actor = "Owner",
+) {
   normalizeState(s);
   const v = data as Record<string, unknown>;
+  const archive = (record: unknown, entries: Entry[]) => {
+    if (record)
+      (s.archive ??= []).unshift({
+        at: new Date().toISOString(),
+        action,
+        parent: String(v.supplierId ?? v.workerId ?? ""),
+        record: structuredClone(record),
+        entries,
+      });
+  };
+  if (action === "restore") {
+    const found = s.archive?.find(
+      (x) => x.at === v.at && x.action === v.action,
+    );
+    if (
+      !found ||
+      found.entries.some((x) => s.entries.some((e) => e.id === x.id))
+    )
+      throw Error("Archive missing or ledger IDs already in use.");
+    const restore = <T extends { id: string }>(rows: T[] | undefined) => {
+      const item = found.record as T;
+      if (!rows || rows.some((x) => x.id === item.id))
+        throw Error(
+          "Restore the parent first or resolve the duplicate record.",
+        );
+      rows.unshift(item);
+    };
+    switch (found.action) {
+      case "delete_worker":
+        restore(s.workers);
+        break;
+      case "delete_supplier":
+        restore(s.suppliers);
+        break;
+      case "delete_supplier_transaction":
+        restore(s.suppliers.find((x) => x.id === found.parent)?.transactions);
+        break;
+      case "delete_worker_payment":
+        restore(s.workers.find((x) => x.id === found.parent)?.payments);
+        break;
+      default:
+        throw Error("Unknown archive type.");
+    }
+    s.entries.unshift(...found.entries);
+    s.archive = s.archive?.filter((x) => x !== found);
+    s.audit.unshift({
+      action,
+      actor,
+      at: new Date().toISOString(),
+      target: found.at,
+    });
+    return;
+  }
+  if (action === "manual") {
+    const x = z
+      .object({
+        id: z
+          .string()
+          .refine(
+            (id) =>
+              z.string().uuid().safeParse(id).success ||
+              s.orders.some((o) => o.id === id),
+          ),
+        token: z.string().regex(/^[0-9a-f]{64}$/),
+      })
+      .parse(v);
+    manualOrder(s, v, x.id, x.token, actor);
+    return;
+  }
   if (action === "confirm") {
     const p = z
       .object({
@@ -956,6 +1201,12 @@ export function mutate(s: State, action: string, data: unknown) {
       .parse(v);
     const supplier = s.suppliers.find((x) => x.id === deletion.supplierId);
     if (!supplier) throw Error("Supplier not found.");
+    archive(
+      supplier.transactions.find((x) => x.id === deletion.transactionId),
+      s.entries.filter(
+        (e) => e.supplierTransactionId === deletion.transactionId,
+      ),
+    );
     supplier.transactions = supplier.transactions.filter(
       (x) => x.id !== deletion.transactionId,
     );
@@ -969,6 +1220,14 @@ export function mutate(s: State, action: string, data: unknown) {
     const supplier = s.suppliers.find((x) => x.id === deletion.id);
     if (!supplier) throw Error("Supplier not found.");
     const ids = new Set(supplier.transactions.map((x) => x.id));
+    archive(
+      supplier,
+      s.entries.filter(
+        (e) =>
+          e.supplierId === supplier.id ||
+          ids.has(e.supplierTransactionId ?? ""),
+      ),
+    );
     s.entries = s.entries.filter(
       (e) =>
         e.supplierId !== supplier.id && !ids.has(e.supplierTransactionId ?? ""),
@@ -1070,6 +1329,10 @@ export function mutate(s: State, action: string, data: unknown) {
       .parse(v);
     const worker = s.workers.find((x) => x.id === deletion.workerId);
     if (!worker) throw Error("Worker not found.");
+    archive(
+      worker.payments.find((x) => x.id === deletion.paymentId),
+      s.entries.filter((e) => e.workerPaymentId === deletion.paymentId),
+    );
     worker.payments = worker.payments.filter(
       (x) => x.id !== deletion.paymentId,
     );
@@ -1083,6 +1346,12 @@ export function mutate(s: State, action: string, data: unknown) {
     const worker = s.workers.find((x) => x.id === deletion.id);
     if (!worker) throw Error("Worker not found.");
     const ids = new Set(worker.payments.map((x) => x.id));
+    archive(
+      worker,
+      s.entries.filter(
+        (e) => e.workerId === worker.id || ids.has(e.workerPaymentId ?? ""),
+      ),
+    );
     s.entries = s.entries.filter(
       (e) => e.workerId !== worker.id && !ids.has(e.workerPaymentId ?? ""),
     );
@@ -1226,6 +1495,14 @@ export function mutate(s: State, action: string, data: unknown) {
       })
       .parse(v);
   } else throw Error("Unknown action.");
-  s.audit.unshift({ at: new Date().toISOString(), action });
+  s.audit.unshift({
+    at: new Date().toISOString(),
+    action,
+    actor,
+    target: String(v.orderId || v.id || v.transactionId || v.paymentId || ""),
+    changes: [v.status, v.amount, v.reference]
+      .filter((x) => x !== undefined)
+      .map(String),
+  });
   s.audit = s.audit.slice(0, 500);
 }

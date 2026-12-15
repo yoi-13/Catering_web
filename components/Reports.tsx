@@ -1,9 +1,9 @@
 "use client";
 import { useMemo, useState } from "react";
 import { BarChart3, Printer } from "lucide-react";
-import { money, monthlyReport, paid, type State } from "@/lib/domain";
+import { today, money, monthlyReport, paid, type State } from "@/lib/domain";
 
-const currentMonth = () => new Date().toISOString().slice(0, 7);
+const currentMonth = () => today().slice(0, 7);
 const printReport = (section: string) => {
   document.body.dataset.printReport = section;
   window.print();
@@ -12,13 +12,45 @@ const printReport = (section: string) => {
 
 export function Reports({ state }: { state: State }) {
   const [month, setMonth] = useState(currentMonth());
+  const [from, F] = useState(""),
+    [to, T] = useState("");
+  const custom = !!from && !!to && from <= to;
   const report = useMemo(
-    () => monthlyReport(structuredClone(state), month),
-    [state, month],
+    () =>
+      monthlyReport(
+        structuredClone(state),
+        month,
+        custom ? from : "",
+        custom ? to : "",
+      ),
+    [state, month, from, to],
   );
-  const label = new Date(month + "-01T12:00:00").toLocaleString("en-MY", {
-    month: "long",
-    year: "numeric",
+  const label = custom
+    ? from + " to " + to
+    : new Date(month + "-01T12:00:00").toLocaleString("en-MY", {
+        month: "long",
+        year: "numeric",
+      });
+  const dishes = new Map<string, { qty: number; amount: number }>();
+  const aging = [0, 0, 0, 0];
+  for (const o of report.orders) {
+    if (o.status === "Pending") continue;
+    const age = (Date.parse(today()) - Date.parse(o.date)) / 86400000;
+    aging[age <= 0 ? 0 : age <= 7 ? 1 : age <= 30 ? 2 : 3] +=
+      o.total - paid(state, o.id);
+    for (const i of o.items) {
+      const d = dishes.get(i.name) ?? { qty: 0, amount: 0 };
+      d.qty += i.qty;
+      d.amount += i.qty * i.price;
+      dishes.set(i.name, d);
+    }
+  }
+  const trend = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date((custom ? to.slice(0, 7) : month) + "-01T00:00:00Z");
+    d.setUTCMonth(d.getUTCMonth() + i - 5);
+    const m = d.toISOString().slice(0, 7);
+    const r = monthlyReport(structuredClone(state), m);
+    return { m, received: r.received, cost: r.expenses, net: r.netCash };
   });
   const chart = [
     ["Order value", report.orderValue, "green"],
@@ -36,13 +68,53 @@ export function Reports({ state }: { state: State }) {
   );
   return (
     <div className="report" id="monthly-report">
+      <div className="vline no-print">
+        <label>
+          Custom start
+          <input
+            type="date"
+            value={from}
+            max={to}
+            onChange={(e) => F(e.target.value)}
+          />
+        </label>
+        <label>
+          Custom end
+          <input
+            type="date"
+            min={from}
+            value={to}
+            onChange={(e) => T(e.target.value)}
+          />
+        </label>
+        {(from || to) && (
+          <button
+            className="secondary"
+            onClick={() => {
+              F("");
+              T("");
+            }}
+          >
+            Clear range
+          </button>
+        )}
+        {(from || to) && !custom && (
+          <span role="status">
+            Choose a valid start and end. Showing monthly results.
+          </span>
+        )}
+      </div>
       <div className="report-controls no-print">
         <label>
           Reporting month
           <input
             type="month"
             value={month}
-            onChange={(e) => setMonth(e.target.value)}
+            onChange={(e) => {
+              setMonth(e.target.value || currentMonth());
+              F("");
+              T("");
+            }}
           />
         </label>
         <div className="row">
@@ -68,11 +140,10 @@ export function Reports({ state }: { state: State }) {
       </div>
       <header className="report-cover">
         <div>
-          <p className="eyebrow">MONTHLY BUSINESS REPORT</p>
+          <p className="eyebrow">BUSINESS REPORT</p>
           <h2>{label}</h2>
           <p>
-            {state.settings.company} · Prepared{" "}
-            {new Date().toLocaleDateString("en-MY")}
+            {state.settings.company} · Prepared {today()}
           </p>
         </div>
         <div className="report-mark">
@@ -80,6 +151,70 @@ export function Reports({ state }: { state: State }) {
           <span>Management report</span>
         </div>
       </header>
+      <section
+        className="panel v2 report-section"
+        data-report-section="summary"
+      >
+        <h3>Cash trend · six calendar months</h3>
+        <p>
+          Receipts less refunds, expenses and net cash movement — not profit.
+        </p>
+        {trend.map((t) => (
+          <div className="vline" key={t.m}>
+            <b>{t.m}</b>
+            <span>In {money(t.received)}</span>
+            <span>Out {money(t.cost)}</span>
+            <strong>Net {money(t.net)}</strong>
+          </div>
+        ))}
+        <p>
+          Net change from previous month: {money(trend[5].net - trend[4].net)}
+        </p>
+        <h3>
+          Confirmed order value:{" "}
+          {money(
+            report.orders
+              .filter((o) => o.status !== "Pending")
+              .reduce((n, o) => n + o.total, 0),
+          )}
+        </h3>
+        <h3>Confirmed dishes · before fees and discounts</h3>
+        {[...dishes]
+          .sort((a, b) => b[1].qty - a[1].qty)
+          .slice(0, 10)
+          .map(([name, x]) => (
+            <div className="vline" key={name}>
+              <b>{name}</b>
+              <span>{x.qty} portions</span>
+              <span>{money(x.amount)}</span>
+            </div>
+          ))}
+        <h3>Open balances by time since service</h3>
+        {aging.map((n, i) => (
+          <div className="vline" key={i}>
+            <span>
+              {["Today or later", "1–7 days", "8–30 days", "31+ days"][i]}
+            </span>
+            <b>{money(n)}</b>
+          </div>
+        ))}
+        <h3>Unpaid supplier invoices · all dates</h3>
+        {state.suppliers
+          .flatMap((x) =>
+            x.transactions
+              .filter((t) => t.amount > t.paid)
+              .map((t) => ({ name: x.name, t })),
+          )
+          .sort((a, b) =>
+            (a.t.dueDate || "z").localeCompare(b.t.dueDate || "z"),
+          )
+          .map(({ name, t }) => (
+            <div className="vline" key={t.id}>
+              {name} · {t.reference} · {t.dueDate || "No due date"} ·{" "}
+              {money(t.amount - t.paid)}
+            </div>
+          ))}
+      </section>
       <section
         className="report-section report-summary"
         data-report-section="summary"
@@ -205,7 +340,7 @@ export function Reports({ state }: { state: State }) {
             </div>
           ))}
           {!report.orders.length && (
-            <p className="empty-report">No orders for this month.</p>
+            <p className="empty-report">No orders for this period.</p>
           )}
         </div>
         <div className="report-total">
@@ -246,12 +381,12 @@ export function Reports({ state }: { state: State }) {
           ))}
           {!report.supplierTransactions.length && (
             <p className="empty-report">
-              No supplier transactions for this month.
+              No supplier transactions for this period.
             </p>
           )}
         </div>
         <div className="report-total">
-          <span>Supplier cash paid this month</span>
+          <span>Supplier cash paid this period</span>
           <strong>{money(report.supplierPaid)}</strong>
         </div>
       </section>
@@ -298,7 +433,7 @@ export function Reports({ state }: { state: State }) {
             </div>
           ))}
           {!report.payroll.length && (
-            <p className="empty-report">No payroll payments for this month.</p>
+            <p className="empty-report">No payroll payments for this period.</p>
           )}
         </div>
         <div className="report-total">
@@ -309,7 +444,7 @@ export function Reports({ state }: { state: State }) {
       <section className="panel report-section" data-report-section="summary">
         <ReportHeading
           title="Transaction ledger"
-          subtitle="Cash movement recorded during the month"
+          subtitle="Cash movement recorded during the period"
         />
         <div className="report-table">
           <div className="report-row report-table-head five">

@@ -4800,3 +4800,155 @@ a:focus-visible {
     font-size: 23px;
   }
 }
+
+/* V2: shared compact rows and service planner */
+.v2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.v2 h3 {
+  margin: 14px 0;
+}
+.v2 details,
+details.v2 {
+  margin: 12px 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+details.v2.panel {
+  padding: 18px 22px;
+}
+.v2 summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--brand);
+  line-height: 1.6;
+}
+.vline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.vline > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vline > input {
+  width: 155px;
+}
+.vline > input[type="number"] {
+  width: 92px;
+}
+.vline > label {
+  margin: 0;
+}
+.vline + .three-col,
+.vline + label {
+  margin-top: 20px;
+}
+.vbook {
+  width: 100%;
+  background: white;
+  color: var(--ink);
+  text-align: left;
+  font-weight: 500;
+}
+.vbook:hover {
+  background: var(--brand-soft);
+}
+.vbook strong,
+.v2 strong,
+.order-detail-info a {
+  color: var(--brand);
+}
+.v2 .stat strong {
+  font-variant-numeric: tabular-nums;
+}
+.v2 .stat span {
+  font-weight: 600;
+  color: var(--muted);
+}
+.vplanner {
+  padding: 20px 24px;
+  margin-bottom: 26px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+.vplanner label {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.vplanner small {
+  font-size: 13px;
+  color: var(--brand);
+  font-weight: 600;
+}
+.vplanner input,
+.vplanner label,
+.vplanner .three-col > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.vplanner .three-col {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.checkout-grid .vplanner {
+  background: var(--cream);
+  padding: 14px;
+}
+.order-data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f4ede4;
+}
+.order-detail-info a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.public-main:has(+ footer + .sticky-cart) {
+  padding-bottom: 105px;
+}
+@media (max-width: 960px) {
+  .v2 .overview-grid {
+    grid-template-columns: 1fr;
+  }
+  .checkout-grid .vplanner .three-col {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 650px) {
+  .vplanner {
+    padding: 14px;
+  }
+  .vplanner .three-col,
+  .v2 .three-col {
+    grid-template-columns: 1fr;
+  }
+  .v2 .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vline > input[type="date"] {
+    width: 145px;
+  }
+  .vbook span:not(.badge) {
+    flex: 1 1 55%;
+  }
+  .v2 .stat strong {
+    font-size: clamp(15px, 4.5vw, 22px);
+  }
+  .sticky-cart {
+    width: calc(100% - 24px);
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .v2 .panel {
+    padding: 16px;
+  }
+}

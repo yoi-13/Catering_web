@@ -137,6 +137,7 @@ export function EventCard({
           src={photoUrl(event, admin)}
           alt={`${event.category} catering setup${event.illustrative ? " (illustrative)" : ""}`}
           loading="lazy"
+          decoding="async"
         />
         <span className="photo-tag">{event.category}</span>
       </div>

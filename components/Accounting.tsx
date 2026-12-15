@@ -1146,7 +1146,7 @@ function SupplierCard({
               onClick={() => {
                 if (
                   confirm(
-                    `Delete ${supplier.name} and all linked transactions?`,
+                    `Archive ${supplier.name} and all linked transactions?`,
                   )
                 )
                   run(() =>
@@ -1157,7 +1157,7 @@ function SupplierCard({
                   );
               }}
             >
-              Delete supplier
+              Archive supplier
             </DangerButton>
           </div>
           {adding && (
@@ -1444,7 +1444,7 @@ function SupplierTransactionRow({
         onClick={() => {
           if (
             confirm(
-              `Delete transaction ${transaction.reference} and its payment records?`,
+              `Archive transaction ${transaction.reference} and its payment records?`,
             )
           )
             run(() =>
@@ -1456,7 +1456,7 @@ function SupplierTransactionRow({
             );
         }}
       >
-        Delete transaction
+        Archive transaction
       </DangerButton>
     </details>
   );
@@ -1707,7 +1707,7 @@ function WorkerCard({
               onClick={() => {
                 if (
                   confirm(
-                    `Delete ${worker.name} and all linked payroll records?`,
+                    `Archive ${worker.name} and all linked payroll records?`,
                   )
                 )
                   run(() =>
@@ -1715,7 +1715,7 @@ function WorkerCard({
                   );
               }}
             >
-              Delete worker
+              Archive worker
             </DangerButton>
           </div>
           {paying && (
@@ -1905,7 +1905,7 @@ function WorkerCard({
               <strong>{money(payment.amount)}</strong>
               <DangerButton
                 onClick={() => {
-                  if (confirm(`Delete ${payment.period} payroll record?`))
+                  if (confirm(`Archive ${payment.period} payroll record?`))
                     run(() =>
                       change("delete_worker_payment", {
                         workerId: worker.id,
@@ -1915,7 +1915,7 @@ function WorkerCard({
                     );
                 }}
               >
-                Delete
+                Archive
               </DangerButton>
             </div>
           ))}

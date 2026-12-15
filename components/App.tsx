@@ -7,6 +7,8 @@ import {
   SupplierWorkspace,
   PayrollWorkspace,
 } from "./Accounting";
+import { Today, Customers, Quotes, Editor, type Edit } from "./WorkspaceV2";
+import { available, earliestDay } from "@/lib/domain";
 import { Reports } from "./Reports";
 import Operations from "./Operations";
 import OrdersWorkspace from "./OrdersWorkspace";
@@ -79,6 +81,7 @@ const nav = [
   ["Settings", Settings],
   ["Catering showcase", CalendarDays],
   ["Booking calendar", CalendarDays],
+  ["Customers", Users],
 ] as const;
 export default function App({ connected }: { connected: boolean }) {
   const [confirmOrder, setConfirmOrder] = useState<Order | null>(null);
@@ -89,8 +92,24 @@ export default function App({ connected }: { connected: boolean }) {
   const [view, setView] = useState("shop");
   const [section, setSection] = useState("Overview");
   const [orderInitialId, setOrderInitialId] = useState("");
+  const [schedule, S] = useState<
+    | Pick<
+        Order,
+        "name" | "time" | "date" | "pax" | "address" | "note" | "items"
+      >[]
+    | null
+  >(null);
+  useEffect(() => {
+    if (!schedule) return;
+    const id = setTimeout(() => S(null), 30 * 60 * 1000);
+    return () => clearTimeout(id);
+  }, [schedule]);
   const [signed, setSigned] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [editor, setEditor] = useState<Edit | null>(null);
+  const [booking, B] = useState({ date: "", time: "", pax: "" });
+  const [availability, A] = useState("");
+  const guests = Number(booking.pax) || state.settings.minPax;
   const [category, setCategory] = useState("All");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -137,6 +156,19 @@ export default function App({ connected }: { connected: boolean }) {
           const raw = localStorage.getItem(KEY);
           if (raw) setState(normalizeState(JSON.parse(raw)));
         }
+        try {
+          const saved = JSON.parse(
+            localStorage.getItem("gather-cart-v2") || "null",
+          );
+          if (
+            saved?.cart &&
+            saved?.booking &&
+            Date.now() - saved.at < 7 * 86400000
+          ) {
+            setCart(saved.cart);
+            B(saved.booking);
+          }
+        } catch {}
         const fragment = location.hash.slice(1);
         if (fragment === "events") setView("events");
         if (fragment.startsWith("track=")) {
@@ -158,6 +190,85 @@ export default function App({ connected }: { connected: boolean }) {
       }
     })();
   }, [connected]);
+  useEffect(() => {
+    if (ready)
+      try {
+        localStorage.setItem(
+          "gather-cart-v2",
+          JSON.stringify({ booking, cart, at: Date.now() }),
+        );
+      } catch {}
+  }, [cart, booking, ready]);
+  useEffect(() => {
+    A("");
+    if (!ready || !booking.date || !["checkout", "shop"].includes(view)) return;
+    let active = true;
+    A("Checking availability…");
+    const timer = setTimeout(async () => {
+      try {
+        const ok = connected
+          ? (await api("availability", { date: booking.date, pax: guests }))
+              .available
+          : available(state, booking.date, guests);
+        if (active)
+          A(
+            ok
+              ? "Available for " + guests + " guests"
+              : "Unavailable. Check the date and guest count.",
+          );
+      } catch {
+        if (active) A("Unable to check. We’ll verify when you submit.");
+      }
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [booking.date, guests, connected, ready, state, view]);
+  const planner = (
+    <div className="vplanner">
+      <div className="three-col">
+        <label>
+          Catering date
+          <input
+            type="date"
+            name="date"
+            min={earliestDay(state)}
+            required
+            value={booking.date}
+            onChange={(e) => B({ ...booking, date: e.target.value })}
+          />
+        </label>
+        <label>
+          Serving time
+          <input
+            required
+            type="time"
+            name="time"
+            value={booking.time}
+            onChange={(e) => B({ ...booking, time: e.target.value })}
+          />
+        </label>
+        <label>
+          Guests
+          <input
+            required
+            type="number"
+            name="pax"
+            min={state.settings.minPax}
+            max={10000}
+            placeholder={String(state.settings.minPax)}
+            value={booking.pax}
+            onChange={(e) => B({ ...booking, pax: e.target.value })}
+          />
+        </label>
+      </div>
+      <small role="status">
+        {availability ||
+          "Set guests to prefill new dishes. Adjust each quantity separately."}
+      </small>
+    </div>
+  );
   function save(s: State) {
     localStorage.setItem(KEY, JSON.stringify(s));
     setState(s);
@@ -230,6 +341,7 @@ export default function App({ connected }: { connected: boolean }) {
     window.scrollTo({ top: 0, behavior: "instant" });
   };
   const navigate = (name: string) => {
+    setEditor(null);
     setSection(name);
     setEdit(null);
     setMobileNav(false);
@@ -240,10 +352,16 @@ export default function App({ connected }: { connected: boolean }) {
     }
     window.scrollTo({ top: 0, behavior: "instant" });
   };
+  const openOrder = (o: Order) => {
+    navigate("Orders");
+    setOrderInitialId(o.id);
+  };
+  const start = (e: Edit) => {
+    navigate(e.old ? "Edit order" : "Create order");
+    setEditor(e);
+  };
   const pendingOrders = state.orders.filter((o) => o.status === "Pending");
-  const upcomingOrders = state.orders.filter(
-    (o) => o.date >= today() && !["Cancelled", "Completed"].includes(o.status),
-  );
+
   const shopItems = items.filter(
     (m) =>
       (category === "All" ||
@@ -354,6 +472,10 @@ export default function App({ connected }: { connected: boolean }) {
             </div>
           ))}
         </div>
+        <p>
+          Delivery {money(o.delivery ?? 0)} · Discount {money(o.discount ?? 0)}{" "}
+          · Balance {money(o.total - (o.paid ?? 0))}
+        </p>
         <p>{o.address}</p>
         <div className="payment-instructions">
           <b>
@@ -418,6 +540,38 @@ export default function App({ connected }: { connected: boolean }) {
       </div>
     );
   }
+  if (schedule)
+    return (
+      <main className="public-main v2">
+        <div className="vline">
+          <h1>Service schedule</h1>
+          <button className="secondary" onClick={() => S(null)}>
+            Sign out
+          </button>
+        </div>
+        <p>
+          Read-only snapshot · Sign in again to refresh. Closes after 30
+          minutes.
+        </p>
+        {!schedule.length && <p>No upcoming confirmed orders.</p>}
+        {schedule.map((o, i) => (
+          <section className="panel" key={i}>
+            <h3>
+              {o.date} · {o.time} · {o.name}
+            </h3>
+            <p>
+              {o.pax} guests · {o.address}
+            </p>
+            {o.items.map((x, j) => (
+              <div key={j}>
+                {x.qty} × {x.name}
+              </div>
+            ))}
+            <b>{o.note}</b>
+          </section>
+        ))}
+      </main>
+    );
   if (!ready)
     return (
       <main className="loading">
@@ -483,9 +637,10 @@ export default function App({ connected }: { connected: boolean }) {
               {[
                 {
                   label: "Workspace",
-                  links: [nav[0], nav[1], nav[9], nav[2], nav[8]],
+                  links: [nav[0], nav[1], nav[9], nav[10]],
                 },
-                { label: "Business", links: nav.slice(3, 7) },
+                { label: "Catalogue", links: [nav[2], nav[8]] },
+                { label: "Finance", links: nav.slice(3, 7) },
                 { label: "Preferences", links: nav.slice(7, 8) },
               ].map(({ label, links }) => (
                 <div className="nav-group" key={label}>
@@ -522,6 +677,10 @@ export default function App({ connected }: { connected: boolean }) {
                   run(async () => {
                     if (connected) await api("logout", {});
                     setSigned(false);
+                    if (connected) {
+                      setState(structuredClone(initial));
+                      await refresh();
+                    }
                     go("shop");
                   })
                 }
@@ -542,9 +701,9 @@ export default function App({ connected }: { connected: boolean }) {
                 <div>
                   <h1>
                     {section === "Overview"
-                      ? "Dashboard"
+                      ? "Daily overview"
                       : section === "Reports"
-                        ? "Monthly reports"
+                        ? "Business reports"
                         : section}
                   </h1>
                   <p className="muted">
@@ -552,7 +711,9 @@ export default function App({ connected }: { connected: boolean }) {
                       (
                         {
                           Overview:
-                            "See what needs attention and jump straight into your daily tasks.",
+                            "Service times and balances for the selected day. Attention items cover all dates.",
+                          Customers:
+                            "Open a customer to see their bookings or repeat an order.",
                           Orders:
                             "Review requests, confirm payments and track preparation.",
                           Menus:
@@ -575,6 +736,12 @@ export default function App({ connected }: { connected: boolean }) {
                     }
                   </p>
                 </div>
+                {section === "Orders" && (
+                  <button className="primary" onClick={() => start({})}>
+                    <Plus size={17} />
+                    Create order
+                  </button>
+                )}
                 {section === "Menus" && (
                   <button
                     className="primary"
@@ -597,189 +764,33 @@ export default function App({ connected }: { connected: boolean }) {
                 )}
               </div>
               {section === "Overview" && (
-                <>
-                  <div className="stats">
-                    <Stat
-                      title="Order value"
-                      value={money(
-                        state.orders
-                          .filter((o) => o.status !== "Cancelled")
-                          .reduce((a, o) => a + o.total, 0),
-                      )}
-                      hint="All non-cancelled orders"
-                    />
-                    <Stat
-                      title="Money received"
-                      value={money(
-                        state.entries.reduce(
-                          (a, e) =>
-                            a +
-                            (e.kind === "payment"
-                              ? e.amount
-                              : e.kind === "refund"
-                                ? -e.amount
-                                : 0),
-                          0,
-                        ),
-                      )}
-                      hint="Verified payments less refunds"
-                    />
-                    <Stat
-                      title="Customer balances"
-                      value={money(outstanding)}
-                      hint="Still to be collected"
-                    />
-                    <Stat
-                      title="Upcoming gatherings"
-                      value={String(
-                        state.orders.filter(
-                          (o) =>
-                            o.date >= today() &&
-                            !["Cancelled", "Completed"].includes(o.status),
-                        ).length,
-                      )}
-                      hint="Pending and active bookings"
-                    />
-                  </div>
-                  <div className="overview-grid">
-                    <div className="panel action-panel">
-                      <h3>Needs attention</h3>
-                      <button
-                        className="task-row"
-                        onClick={() => {
-                          navigate("Orders");
-                          setOrderInitialStatus("Pending");
-                        }}
-                      >
-                        <span className="task-icon">
-                          <ClipboardList size={20} />
-                        </span>
-                        <span>
-                          <b>{pendingOrders.length} pending orders</b>
-                          <small>Review requests and confirm payment</small>
-                        </span>
-                        <ArrowRight size={18} />
-                      </button>
-                      <button
-                        className="task-row"
-                        onClick={() => {
-                          navigate("Booking calendar");
-                        }}
-                      >
-                        <span className="task-icon">
-                          <CalendarDays size={20} />
-                        </span>
-                        <span>
-                          <b>
-                            {upcomingOrders.length} upcoming catering bookings
-                          </b>
-                          <small>View calendar and daily capacity</small>
-                        </span>
-                        <ArrowRight size={18} />
-                      </button>
-                      <button
-                        className="task-row"
-                        onClick={() => navigate("Finances")}
-                      >
-                        <span className="task-icon">
-                          <Wallet size={20} />
-                        </span>
-                        <span>
-                          <b>{money(outstanding)} outstanding</b>
-                          <small>Review customer balances and payments</small>
-                        </span>
-                        <ArrowRight size={18} />
-                      </button>
-                      <button
-                        className="task-row"
-                        onClick={() => navigate("Suppliers")}
-                      >
-                        <span className="task-icon">
-                          <Users size={20} />
-                        </span>
-                        <span>
-                          <b>Supplier invoices</b>
-                          <small>Check purchases and amounts due</small>
-                        </span>
-                        <ArrowRight size={18} />
-                      </button>
-                    </div>
-                    <div className="panel">
-                      <div className="panel-heading">
-                        <h3>Upcoming gatherings</h3>
-                        <button
-                          className="text-button"
-                          onClick={() => navigate("Orders")}
-                        >
-                          View orders <ArrowRight size={15} />
-                        </button>
-                      </div>
-                      {state.orders
-                        .filter(
-                          (o) =>
-                            o.date >= today() &&
-                            !["Cancelled", "Completed"].includes(o.status),
-                        )
-                        .sort((a, b) => a.date.localeCompare(b.date))
-                        .slice(0, 5)
-                        .map((o) => (
-                          <div className="event-row" key={o.id}>
-                            <span className="date-tile">
-                              {o.date.slice(8)}
-                              <small>
-                                {new Date(o.date + "T12:00:00").toLocaleString(
-                                  "en",
-                                  { month: "short" },
-                                )}
-                              </small>
-                            </span>
-                            <div>
-                              <b>{o.name}</b>
-                              <p>
-                                {o.pax} guests · {o.time}
-                              </p>
-                            </div>
-                            {badge(o.status)}
-                          </div>
-                        ))}
-                      {!upcomingOrders.length && (
-                        <Empty
-                          title="No upcoming catering bookings"
-                          text="New bookings will appear here."
-                        />
-                      )}
-                    </div>
-                  </div>
-                  <div className="panel quick-actions">
-                    <h3>Quick actions</h3>
-                    <div className="three-col">
-                      <button
-                        className="secondary"
-                        onClick={() => navigate("Menus")}
-                      >
-                        <UtensilsCrossed size={19} /> Manage menu
-                      </button>
-                      <button
-                        className="secondary"
-                        onClick={() => {
-                          navigate("Finances");
-                          setEntryKind("expense");
-                          setEntryOrder("");
-                          setEntryOpen(true);
-                        }}
-                      >
-                        <Plus size={19} /> Record expense
-                      </button>
-                      <button
-                        className="secondary"
-                        onClick={() => navigate("Reports")}
-                      >
-                        <Download size={19} /> Monthly report
-                      </button>
-                    </div>
-                  </div>
-                </>
+                <Today s={state} go={navigate} start={start} open={openOrder} />
               )}
+              {section === "Customers" && (
+                <Customers s={state} open={openOrder} start={start} />
+              )}
+              {editor && (
+                <Editor
+                  s={state}
+                  edit={editor}
+                  cancel={() => navigate("Orders")}
+                  busy={busy}
+                  save={async (data) => {
+                    setBusy(true);
+                    try {
+                      await change("manual", data);
+                      navigate("Orders");
+                      if (!data.draft) setOrderInitialId(String(data.id));
+                      setNotice(
+                        data.draft ? "Quotation saved." : "Order saved.",
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
+              )}
+              {section === "Orders" && <Quotes s={state} start={start} />}
               {section === "Booking calendar" && (
                 <Operations
                   state={state}
@@ -792,6 +803,7 @@ export default function App({ connected }: { connected: boolean }) {
               )}
               {section === "Orders" && (
                 <OrdersWorkspace
+                  start={start}
                   key={`${orderInitialStatus}-${orderInitialId}`}
                   state={state}
                   busy={busy}
@@ -1183,6 +1195,73 @@ export default function App({ connected }: { connected: boolean }) {
               )}
               {section === "Reports" && <Reports state={state} />}
               {section === "Settings" && (
+                <details className="panel v2">
+                  <summary>Backups, archive and recent activity</summary>
+                  <p>
+                    Contains private customer and payment records. Store
+                    securely. Attachments are not included.
+                  </p>
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      const a = document.createElement("a");
+                      a.download = "gather-" + today() + ".json";
+                      a.href = URL.createObjectURL(
+                        new Blob([JSON.stringify(state)], {
+                          type: "application/json",
+                        }),
+                      );
+                      a.click();
+                      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+                    }}
+                  >
+                    Download data backup
+                  </button>
+                  <h4>Archived records ({state.archive?.length ?? 0})</h4>
+                  {state.archive?.map((r, i) => {
+                    const rec = r.record as Record<string, string>;
+                    return (
+                      <div className="vline" key={i}>
+                        <span>
+                          {r.action.replace("delete_", "").replaceAll("_", " ")}{" "}
+                          · {rec.name || rec.period || rec.reference} ·{" "}
+                          {r.at.slice(0, 10)}
+                        </span>
+                        <button
+                          disabled={busy}
+                          className="secondary"
+                          onClick={() => {
+                            if (
+                              confirm(
+                                "Restore this record and linked ledger entries?",
+                              )
+                            )
+                              run(() =>
+                                change("restore", {
+                                  at: r.at,
+                                  action: r.action,
+                                }),
+                              );
+                          }}
+                        >
+                          Restore
+                        </button>
+                      </div>
+                    );
+                  })}
+                  <h4>Recent activity</h4>
+                  {state.audit.slice(0, 25).map((x, i) => (
+                    <p key={i}>
+                      {new Date(x.at).toLocaleString("en-MY", {
+                        timeZone: "Asia/Kuala_Lumpur",
+                      })}{" "}
+                      · {x.actor ?? "Legacy"} · {x.action} ·{" "}
+                      {x.target?.slice(0, 8)}
+                    </p>
+                  ))}
+                </details>
+              )}
+              {section === "Settings" && (
                 <form
                   className="panel settings-form"
                   onSubmit={(e) => {
@@ -1219,7 +1298,7 @@ export default function App({ connected }: { connected: boolean }) {
                   <h4>Payment instructions</h4>
                   <p className="muted small">
                     Use test details while experimenting. QR payments are
-                    verified manually in V1.
+                    verified manually in V2.
                   </p>
                   <div className="three-col">
                     <Field
@@ -1309,9 +1388,9 @@ export default function App({ connected }: { connected: boolean }) {
                     Save settings
                   </button>
                   <p className="muted small">
-                    V1 uses MYR and UTC dates for booking and report cutoffs.
-                    Connected administrator credentials are configured on the
-                    server.
+                    V2 uses MYR and Malaysian dates for booking and report
+                    cutoffs. Connected administrator credentials are configured
+                    on the server.
                   </p>
                 </form>
               )}
@@ -1355,7 +1434,16 @@ export default function App({ connected }: { connected: boolean }) {
             </nav>
             <button
               className="cart-button"
-              onClick={() => go("checkout")}
+              onClick={() => {
+                if (!booking.pax)
+                  B({
+                    ...booking,
+                    pax: String(
+                      Math.max(state.settings.minPax, ...Object.values(cart)),
+                    ),
+                  });
+                go("checkout");
+              }}
               aria-label="Open your order"
             >
               <ShoppingBag size={18} />
@@ -1411,6 +1499,7 @@ export default function App({ connected }: { connected: boolean }) {
                   </div>
                 </section>
                 <section id="menu" className="menu-section">
+                  {planner}
                   <div className="section-heading">
                     <h2>Choose your menu</h2>
                     <label className="search shop-search">
@@ -1443,6 +1532,7 @@ export default function App({ connected }: { connected: boolean }) {
                             src={photoUrl(m)}
                             alt={`${m.name} — illustrative serving suggestion`}
                             loading="lazy"
+                            decoding="async"
                           />
                           <small>
                             {m.category === "Packages" ? "Mains" : m.category}
@@ -1494,7 +1584,15 @@ export default function App({ connected }: { connected: boolean }) {
                               <button
                                 className="add-button"
                                 aria-label={"Add " + m.name}
-                                onClick={() => qty(m.id, state.settings.minPax)}
+                                onClick={() =>
+                                  qty(
+                                    m.id,
+                                    Math.min(
+                                      10000,
+                                      Math.max(1, Math.floor(guests)),
+                                    ),
+                                  )
+                                }
                               >
                                 <Plus size={17} /> Add
                               </button>
@@ -1544,14 +1642,52 @@ export default function App({ connected }: { connected: boolean }) {
                               .map((m) => ({ id: m.id, qty: cart[m.id] })),
                           };
                           let order: Order;
-                          if (connected) order = await api("order", data);
-                          else {
+                          if (connected) {
+                            const hash = Array.from(
+                              new Uint8Array(
+                                await crypto.subtle.digest(
+                                  "SHA-256",
+                                  new TextEncoder().encode(
+                                    JSON.stringify(data),
+                                  ),
+                                ),
+                              ),
+                            ).join("-");
+                            let prev: { hash: string; key: string } | null =
+                              null;
+                            try {
+                              prev = JSON.parse(
+                                localStorage.getItem("gather-retry") || "null",
+                              );
+                            } catch {}
+                            const requestKey =
+                              prev?.hash === hash ? prev.key : token();
+                            try {
+                              localStorage.setItem(
+                                "gather-retry",
+                                JSON.stringify({ hash, key: requestKey }),
+                              );
+                            } catch {
+                              throw Error(
+                                "Allow site storage before submitting to prevent duplicate orders.",
+                              );
+                            }
+                            order = await api("order", { ...data, requestKey });
+                            try {
+                              localStorage.removeItem("gather-retry");
+                            } catch {}
+                          } else {
                             const s = structuredClone(state);
                             order = place(s, data, uid(), token());
                             save(s);
                           }
-                          setResult({ ...order, paid: 0 });
+                          setResult({
+                            ...order,
+                            paid:
+                              (order as Order & { paid?: number }).paid ?? 0,
+                          });
                           setCart({});
+                          B({ date: "", time: "", pax: "" });
                           setView("track");
                           history.replaceState(
                             null,
@@ -1568,29 +1704,7 @@ export default function App({ connected }: { connected: boolean }) {
                       </div>
                       <Field label="Delivery address" name="address" />
                       <h3>02 · The gathering</h3>
-                      <div className="three-col">
-                        <Field
-                          label="Catering date"
-                          name="date"
-                          type="date"
-                          min={new Date(
-                            Date.now() + state.settings.leadDays * 86400000,
-                          )
-                            .toISOString()
-                            .slice(0, 10)}
-                        />
-                        <Field label="Serving time" name="time" type="time" />
-                        <Field
-                          label="Number of guests"
-                          name="pax"
-                          type="number"
-                          min={String(state.settings.minPax)}
-                          value={Math.max(
-                            state.settings.minPax,
-                            ...Object.values(cart),
-                          )}
-                        />
-                      </div>
+                      {planner}
                       <label>
                         Dietary requests / delivery notes
                         <textarea
@@ -1754,7 +1868,12 @@ export default function App({ connected }: { connected: boolean }) {
                     const f = form(e);
                     run(async () => {
                       if (connected) {
-                        await api("login", f);
+                        const login = await api("login", f);
+                        if (login.schedule) {
+                          setSigned(false);
+                          S(login.schedule);
+                          return;
+                        }
                         await refresh(true);
                       } else if (
                         f.username !== "demo" ||
@@ -1792,11 +1911,23 @@ export default function App({ connected }: { connected: boolean }) {
             <span>Demo website · illustrative imagery</span>
           </footer>
           {count > 0 && view === "shop" && (
-            <div className="sticky-cart">
+            <div className="sticky-cart" aria-live="polite">
               <span>
-                <b>{count} portions</b> · {money(total)}
+                <b>{items.filter((m) => cart[m.id] > 0).length} dishes</b> ·{" "}
+                {money(total)}
               </span>
-              <button onClick={() => go("checkout")}>
+              <button
+                onClick={() => {
+                  if (!booking.pax)
+                    B({
+                      ...booking,
+                      pax: String(
+                        Math.max(state.settings.minPax, ...Object.values(cart)),
+                      ),
+                    });
+                  go("checkout");
+                }}
+              >
                 Review your order <ArrowRight size={17} />
               </button>
             </div>
