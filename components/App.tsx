@@ -24,6 +24,12 @@ import {
   ShoppingBag,
   ConciergeBell,
   LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Truck,
+  Banknote,
+  ChartColumn,
+  Images,
   UtensilsCrossed,
   ClipboardList,
   Wallet,
@@ -75,11 +81,11 @@ const nav = [
   ["Orders", ClipboardList],
   ["Menus", UtensilsCrossed],
   ["Finances", Wallet],
-  ["Suppliers", Users],
-  ["Payroll", Users],
-  ["Reports", Download],
+  ["Suppliers", Truck],
+  ["Payroll", Banknote],
+  ["Reports", ChartColumn],
   ["Settings", Settings],
-  ["Catering showcase", CalendarDays],
+  ["Catering showcase", Images],
   ["Booking calendar", CalendarDays],
   ["Customers", Users],
 ] as const;
@@ -123,6 +129,25 @@ export default function App({ connected }: { connected: boolean }) {
   const [entryOpen, setEntryOpen] = useState(false);
   const [entryKind, setEntryKind] = useState("payment");
   const [entryOrder, setEntryOrder] = useState("");
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem("gather-sidebar") === "compact");
+    } catch {
+      /* Storage may be disabled. */
+    }
+  }, []);
+  const toggleSidebar = () => {
+    setCollapsed(!collapsed);
+    try {
+      localStorage.setItem(
+        "gather-sidebar",
+        collapsed ? "expanded" : "compact",
+      );
+    } catch {
+      /* Keep the preference for this session. */
+    }
+  };
   const [mobileNav, setMobileNav] = useState(false);
   const [shopQuery, setShopQuery] = useState("");
   const [from, setFrom] = useState("");
@@ -659,7 +684,16 @@ export default function App({ connected }: { connected: boolean }) {
   return (
     <>
       {(view === "admin" || view === "login") && (
-        <div className="demo-strip">
+        <div
+          className={
+            "demo-strip" +
+            (view === "admin" && signed
+              ? collapsed
+                ? " admin-strip is-compact"
+                : " admin-strip"
+              : "")
+          }
+        >
           {connected
             ? "CONNECTED WORKSPACE · Supabase storage"
             : "EXPERIMENTAL DEMO · Data stays in this browser · No real payments are processed"}
@@ -692,22 +726,46 @@ export default function App({ connected }: { connected: boolean }) {
         </div>
       )}
       {view === "admin" && signed ? (
-        <div className="admin-shell">
+        <div className={collapsed ? "admin-shell is-compact" : "admin-shell"}>
           <aside>
-            <a className="brand" onClick={() => go("shop")}>
-              <span className="brand-icon">
-                <ConciergeBell size={22} />
-              </span>
-              gather<span className="brand-dot">.</span>
-            </a>
+            <div className="sidebar-head">
+              <button
+                type="button"
+                className="brand"
+                aria-label="Gather storefront"
+                onClick={() => go("shop")}
+              >
+                <span className="brand-icon">
+                  <ConciergeBell size={22} />
+                </span>
+                gather<span className="brand-dot">.</span>
+              </button>
+              <button
+                type="button"
+                className="sidebar-toggle"
+                aria-controls="workspace-navigation"
+                aria-expanded={!collapsed}
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                onClick={toggleSidebar}
+              >
+                {collapsed ? (
+                  <PanelLeftOpen size={20} />
+                ) : (
+                  <PanelLeftClose size={20} />
+                )}
+              </button>
+            </div>
             <button
               className="mobile-nav-toggle secondary"
+              aria-controls="workspace-navigation"
               aria-expanded={mobileNav}
               onClick={() => setMobileNav(!mobileNav)}
             >
               <MenuIcon size={18} /> {section}
             </button>
             <nav
+              id="workspace-navigation"
               aria-label="Workspace navigation"
               className={mobileNav ? "workspace-nav is-open" : "workspace-nav"}
             >
@@ -720,17 +778,28 @@ export default function App({ connected }: { connected: boolean }) {
                 { label: "Finance", links: nav.slice(3, 7) },
                 { label: "Preferences", links: nav.slice(7, 8) },
               ].map(({ label, links }) => (
-                <div className="nav-group" key={label}>
+                <div
+                  className="nav-group"
+                  role="group"
+                  aria-label={label}
+                  key={label}
+                >
                   <p className="sidebar-label">{label}</p>
                   {links.map(([name, Icon]) => (
                     <button
                       key={name}
+                      title={collapsed ? name : undefined}
+                      aria-label={
+                        name === "Orders" && pendingOrders.length
+                          ? name + ", " + pendingOrders.length + " pending"
+                          : name
+                      }
                       aria-current={section === name ? "page" : undefined}
                       className={section === name ? "selected" : ""}
                       onClick={() => navigate(name)}
                     >
                       <Icon size={19} />
-                      <span>{name}</span>
+                      <span className="nav-text">{name}</span>
                       {name === "Orders" && pendingOrders.length > 0 && (
                         <span className="nav-count">
                           {pendingOrders.length}
@@ -746,10 +815,17 @@ export default function App({ connected }: { connected: boolean }) {
                 <span className="online-dot" />{" "}
                 {connected ? "Shared workspace" : "Demo workspace"}
               </p>
-              <button onClick={() => go("shop")}>
-                <ArrowUpRight size={18} /> Open storefront
+              <button
+                aria-label="Open storefront"
+                title={collapsed ? "Open storefront" : undefined}
+                onClick={() => go("shop")}
+              >
+                <ArrowUpRight size={18} />{" "}
+                <span className="nav-text">Open storefront</span>
               </button>
               <button
+                aria-label="Sign out"
+                title={collapsed ? "Sign out" : undefined}
                 onClick={() =>
                   run(async () => {
                     if (connected) await api("logout", {});
@@ -762,7 +838,7 @@ export default function App({ connected }: { connected: boolean }) {
                   })
                 }
               >
-                <LogOut size={18} /> Sign out
+                <LogOut size={18} /> <span className="nav-text">Sign out</span>
               </button>
             </div>
           </aside>
