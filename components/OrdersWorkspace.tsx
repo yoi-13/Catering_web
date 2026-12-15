@@ -1,4 +1,5 @@
 "use client";
+import { tone } from "@/lib/metric";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search,
@@ -65,13 +66,16 @@ const actionName = (status: string) =>
     : status === "Preparing"
       ? "Start preparation"
       : "Mark completed";
-const paymentBadge = (r: OrderRow) => (
-  <span
-    className={`badge order-payment-badge ${r.payment === "Paid in full" ? "paid" : r.payment === "Part paid" ? "partial" : "unpaid"}`}
-  >
-    {r.payment}
-  </span>
-);
+const paymentBadge = (r: OrderRow) =>
+  r.order.status === "Cancelled" ? (
+    <span className="badge">Not due</span>
+  ) : (
+    <span
+      className={`badge order-payment-badge ${r.payment === "Paid in full" ? "paid" : r.payment === "Part paid" ? "partial" : "unpaid"}`}
+    >
+      {r.payment}
+    </span>
+  );
 const statusBadge = (o: Order) => (
   <span className={`badge ${o.status.toLowerCase()}`}>{o.status}</span>
 );
@@ -199,7 +203,18 @@ export default function OrdersWorkspace({
               onClick={() => chooseView(v.id)}
             >
               {v.label}
-              <span>{counts[v.id]}</span>
+              <span
+                data-tone={tone(
+                  v.id === "attention"
+                    ? "review"
+                    : v.id === "due"
+                      ? "balance"
+                      : "info",
+                  counts[v.id],
+                )}
+              >
+                {counts[v.id]}
+              </span>
             </button>
           ))}
         </nav>
@@ -422,12 +437,22 @@ export default function OrdersWorkspace({
                         <td>
                           {paymentBadge(r)}
                           {r.received > 0 && (
-                            <small>{money(r.received)} received</small>
+                            <small data-tone={tone("net", r.received)}>
+                              {money(r.received)} received
+                            </small>
                           )}
                         </td>
                         <td className="order-number">
                           <strong>{money(o.total)}</strong>
                           <small
+                            data-tone={tone(
+                              o.status === "Cancelled"
+                                ? "info"
+                                : o.status === "Pending"
+                                  ? "review"
+                                  : "balance",
+                              r.balance,
+                            )}
                             className={
                               r.balance > 0 && o.status !== "Cancelled"
                                 ? "order-balance-due"

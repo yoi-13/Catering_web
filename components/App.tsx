@@ -1,4 +1,5 @@
 "use client";
+import { tone } from "@/lib/metric";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ConfirmPayment,
@@ -807,7 +808,7 @@ export default function App({
                       <Icon size={19} />
                       <span className="nav-text">{name}</span>
                       {name === "Orders" && pendingOrders.length > 0 && (
-                        <span className="nav-count">
+                        <span className="nav-count" data-tone="review">
                           {pendingOrders.length}
                         </span>
                       )}
@@ -1221,21 +1222,25 @@ export default function App({
                     <Stat
                       title="Net receipts"
                       value={money(received)}
+                      color={tone("net", received)}
                       hint="Payments minus refunds, selected dates"
                     />
                     <Stat
                       title="Expenses paid"
                       value={money(expenses)}
+                      color={tone("expense", expenses)}
                       hint="Includes supplier and payroll payments"
                     />
                     <Stat
                       title="Net cash movement"
                       value={money(received - expenses)}
+                      color={tone("net", received - expenses)}
                       hint="Cash movement, not accounting profit"
                     />
                     <Stat
                       title="Customer balances"
                       value={money(outstanding)}
+                      color={tone("balance", outstanding)}
                       hint="All dates, excluding cancelled orders"
                     />
                   </div>
@@ -1401,7 +1406,13 @@ export default function App({
                               <ReceiptLink file={e.receipt} />
                               <small className="block muted">{e.note}</small>
                             </td>
-                            <td className="number">
+                            <td
+                              className="number"
+                              data-tone={tone(
+                                e.kind === "payment" ? "net" : e.kind,
+                                e.amount,
+                              )}
+                            >
                               {e.kind === "payment" ? "+" : "−"}
                               {money(e.amount)}
                             </td>
@@ -2215,18 +2226,20 @@ function Field({
   );
 }
 function Stat({
+  color,
   title,
   value,
   hint,
 }: {
   title: string;
   value: string;
+  color?: string;
   hint: string;
 }) {
   return (
     <div className="stat">
       <span>{title}</span>
-      <strong>{value}</strong>
+      <strong data-tone={color}>{value}</strong>
       <small>{hint}</small>
     </div>
   );

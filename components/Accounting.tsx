@@ -1,4 +1,5 @@
 "use client";
+import { tone } from "@/lib/metric";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
@@ -194,8 +195,10 @@ export function ConfirmPayment({
         </p>
         <div className="balance-box">
           <span>Total {money(order.total)}</span>
-          <span>Already received {money(paid(state, order.id))}</span>
-          <b>Outstanding {money(due)}</b>
+          <span data-tone={tone("net", paid(state, order.id))}>
+            Already received {money(paid(state, order.id))}
+          </span>
+          <b data-tone={tone("balance", due)}>Outstanding {money(due)}</b>
         </div>
         <form
           onSubmit={(e) => {
@@ -385,7 +388,9 @@ export function Accounts({
         </div>
         <div className="stat">
           <span>Total owed</span>
-          <strong>{money(dueTotal)}</strong>
+          <strong data-tone={tone("balance", dueTotal)}>
+            {money(dueTotal)}
+          </strong>
           <small>After recorded payments</small>
         </div>
         <div className="stat">
@@ -395,7 +400,9 @@ export function Accounts({
         </div>
         <div className="stat">
           <span>Overdue balance</span>
-          <strong>{money(dueOverdue)}</strong>
+          <strong data-tone={tone("balance", dueOverdue)}>
+            {money(dueOverdue)}
+          </strong>
           <small>Past the recorded due date</small>
         </div>
       </div>
@@ -970,17 +977,21 @@ export function SupplierWorkspace(props: WorkspaceProps) {
         </div>
         <div className="stat">
           <span>Purchases</span>
-          <strong>{money(total)}</strong>
+          <strong data-tone={tone("expense", total)}>{money(total)}</strong>
           <small>All recorded invoices</small>
         </div>
         <div className="stat">
           <span>Paid</span>
-          <strong>{money(paidTotal)}</strong>
+          <strong data-tone={tone("paid", paidTotal)}>
+            {money(paidTotal)}
+          </strong>
           <small>Supplier payments made</small>
         </div>
         <div className="stat">
           <span>Outstanding</span>
-          <strong>{money(total - paidTotal)}</strong>
+          <strong data-tone={tone("balance", total - paidTotal)}>
+            {money(total - paidTotal)}
+          </strong>
           <small>Still due to suppliers</small>
         </div>
       </div>
@@ -1103,7 +1114,7 @@ function SupplierCard({
         </div>
         <div className="profile-list-value">
           <small className="profile-mobile-label">Outstanding</small>
-          <strong>{money(due)}</strong>
+          <strong data-tone={tone("balance", due)}>{money(due)}</strong>
         </div>
         <div className="profile-list-value">
           <small className="profile-mobile-label">Purchases</small>
@@ -1363,14 +1374,24 @@ function SupplierTransactionRow({
         <span>
           {transaction.reference} · {transaction.invoiceDate}
         </span>
-        <b>{money(balance)} due</b>
+        <b data-tone={balance ? "urgent" : "positive"}>
+          {balance
+            ? money(balance) +
+              (transaction.dueDate && transaction.dueDate < today()
+                ? " overdue"
+                : " due")
+            : "Paid in full"}
+        </b>
       </summary>
       <div className="transaction-summary">
         <span>
           Total <b>{money(transaction.amount)}</b>
         </span>
         <span>
-          Paid <b>{money(transaction.paid)}</b>
+          Paid{" "}
+          <b data-tone={tone("paid", transaction.paid)}>
+            {money(transaction.paid)}
+          </b>
         </span>
         {transaction.dueDate && (
           <span>
@@ -1487,7 +1508,7 @@ export function PayrollWorkspace(props: WorkspaceProps) {
         </div>
         <div className="stat">
           <span>Payroll paid</span>
-          <strong>{money(total)}</strong>
+          <strong data-tone={tone("expense", total)}>{money(total)}</strong>
           <small>All recorded pay runs</small>
         </div>
         <div className="stat">
@@ -1902,7 +1923,9 @@ function WorkerCard({
                 </small>
                 <ReceiptLink file={payment.receipt} />
               </div>
-              <strong>{money(payment.amount)}</strong>
+              <strong data-tone={tone("expense", payment.amount)}>
+                {money(payment.amount)}
+              </strong>
               <DangerButton
                 onClick={() => {
                   if (confirm(`Archive ${payment.period} payroll record?`))

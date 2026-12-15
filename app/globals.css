@@ -5492,3 +5492,76 @@ details.v2.panel {
 .photo-picker .form-error {
   color: #922f27;
 }
+
+/* Semantic amounts are independent of the burgundy brand and retain text labels. */
+@media screen {
+  [data-tone="neutral"] {
+    --metric-ink: #394451;
+    --metric-tint: #edf0f4;
+  }
+  [data-tone="positive"] {
+    --metric-ink: #11643f;
+    --metric-tint: #e7f5ed;
+  }
+  [data-tone="urgent"] {
+    --metric-ink: #ab232f;
+    --metric-tint: #fdecef;
+  }
+  [data-tone="review"] {
+    --metric-ink: #814800;
+    --metric-tint: #fff1d5;
+  }
+  [data-tone="outflow"] {
+    --metric-ink: #44546b;
+    --metric-tint: #edf1f7;
+  }
+  [data-tone] {
+    color: var(--metric-ink) !important;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+  }
+  .metric-count,
+  .order-view-nav button span[data-tone],
+  .workspace-nav .nav-count[data-tone],
+  .payment-context-totals .payment-context-due[data-tone] {
+    background: var(--metric-tint);
+    color: var(--metric-ink);
+  }
+  .workspace-nav button.selected .nav-count[data-tone],
+  .order-view-nav button.selected span[data-tone] {
+    background: var(--metric-tint);
+  }
+  .metric-count {
+    display: inline-block;
+    min-width: 24px;
+    padding: 2px 7px;
+    text-align: center;
+    border-radius: 20px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .payment-context-totals .payment-context-due[data-tone] strong {
+    color: inherit;
+  }
+  .payment-context-totals .payment-context-due[data-tone] {
+    border-color: var(--metric-ink);
+  }
+  .bar-fill[data-tone="positive"],
+  .bar-fill[data-tone="urgent"] {
+    background: var(--metric-ink);
+  }
+  .order-payment-badge.unpaid {
+    background: #fdecef;
+    color: #ab232f;
+  }
+  .order-data-table .order-payment-badge.partial {
+    background: #fff1d5;
+    color: #814800;
+  }
+  .stat:has(> strong[data-tone="urgent"]) {
+    border-color: #e5b6ba;
+  }
+  .stat:has(> strong[data-tone="positive"]) {
+    border-color: #b5d7c4;
+  }
+}

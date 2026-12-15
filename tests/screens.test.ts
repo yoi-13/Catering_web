@@ -135,3 +135,54 @@ test("tracking keeps old financial entries neutral and folds long histories", ()
   assert.match(html, /Transaction recorded/);
   assert.doesNotMatch(html, /Payment received/);
 });
+
+import { tone } from "../lib/metric";
+test("amount priority follows value and purpose rather than the currency text", () => {
+  assert.equal(tone("net", 1), "positive");
+  assert.equal(tone("net", -1), "urgent");
+  assert.equal(tone("net", 0), "neutral");
+  assert.equal(tone("balance", 100), "urgent");
+  assert.equal(tone("balance", 0), "neutral");
+  assert.equal(tone("review", 1), "review");
+  assert.equal(tone("expense", 100), "outflow");
+});
+test("dashboard distinguishes due, settled and cancelled orders", () => {
+  const state = structuredClone(s);
+  const render = () =>
+    renderToStaticMarkup(
+      React.createElement(Today, {
+        s: state,
+        open: noop,
+        go: noop,
+        start: noop,
+      }),
+    );
+  assert.match(render(), /data-tone="urgent"[^>]*>[^<]+ due/);
+  state.entries[0].amount = state.orders[0].total;
+  assert.match(render(), /data-tone="positive">Paid in full/);
+  assert.doesNotMatch(render(), /data-tone="urgent"/);
+  state.orders[0].status = "Cancelled";
+  assert.doesNotMatch(render(), /Demo Customer/);
+});
+test("reports change the net indicator with the sign, including break-even", () => {
+  const state = structuredClone(s);
+  const render = () =>
+    renderToStaticMarkup(React.createElement(Reports, { state }));
+  assert.match(
+    render(),
+    /Net cash movement<\/span><strong data-tone="positive"/,
+  );
+  state.entries.push({
+    ...state.entries[0],
+    id: "cost",
+    orderId: "",
+    kind: "expense",
+    category: "Transport",
+  });
+  assert.match(
+    render(),
+    /Net cash movement<\/span><strong data-tone="neutral"/,
+  );
+  state.entries[1].amount++;
+  assert.match(render(), /Net cash movement<\/span><strong data-tone="urgent"/);
+});

@@ -1,4 +1,5 @@
 "use client";
+import { tone } from "@/lib/metric";
 import { useState } from "react";
 import { today, money, paid, type Order, type State } from "@/lib/domain";
 import { Documents } from "./Documents";
@@ -55,8 +56,24 @@ export function Customers({
               {o.name} · {o.phone} · {os.length} orders
             </summary>
             <p>
-              Net received {money(sum(valid, (x) => paid(s, x.id)))} ·
-              Outstanding {money(sum(valid, (x) => x.total - paid(s, x.id)))}
+              Net received{" "}
+              <b
+                data-tone={tone(
+                  "net",
+                  sum(valid, (x) => paid(s, x.id)),
+                )}
+              >
+                {money(sum(valid, (x) => paid(s, x.id)))}
+              </b>{" "}
+              · Outstanding{" "}
+              <b
+                data-tone={tone(
+                  "balance",
+                  sum(valid, (x) => x.total - paid(s, x.id)),
+                )}
+              >
+                {money(sum(valid, (x) => x.total - paid(s, x.id)))}
+              </b>
             </p>
             {os.map((x) => (
               <div className="vline" key={x.id}>
@@ -104,6 +121,7 @@ export function Today({
         (t) => t.dueDate && t.dueDate < day && t.amount > t.paid,
       ),
     );
+  const balance = sum(os, (o) => o.total - paid(s, o.id));
   return (
     <div className="v2">
       <div className="stats">
@@ -111,11 +129,11 @@ export function Today({
           ["Orders", os.length],
           ["Guests", sum(os, (o) => o.pax)],
           ["Order value", money(sum(os, (o) => o.total))],
-          ["Balance", money(sum(os, (o) => o.total - paid(s, o.id)))],
-        ].map(([label, v]) => (
+          ["Outstanding", money(balance), tone("balance", balance)],
+        ].map(([label, v, color]) => (
           <div key={label} className="stat">
             <span>{label}</span>
-            <strong>{v}</strong>
+            <strong data-tone={color ?? "neutral"}>{v}</strong>
           </div>
         ))}
       </div>
@@ -143,7 +161,20 @@ export function Today({
               <span className={"badge " + o.status.toLowerCase()}>
                 {o.status}
               </span>
-              <b>{money(o.total - paid(s, o.id))} due</b>
+              <b
+                data-tone={
+                  o.total === paid(s, o.id)
+                    ? "positive"
+                    : o.status === "Pending"
+                      ? "review"
+                      : "urgent"
+                }
+              >
+                {o.total === paid(s, o.id)
+                  ? "Paid in full"
+                  : money(o.total - paid(s, o.id)) +
+                    (o.status === "Pending" ? " pending" : " due")}
+              </b>
             </button>
           ))}
         </section>
@@ -157,7 +188,16 @@ export function Today({
             return (
               <details key={String(title)} open={list.length > 0}>
                 <summary>
-                  {String(title)} ({list.length})
+                  {String(title)}{" "}
+                  <span
+                    className="metric-count"
+                    data-tone={tone(
+                      rows === pending ? "review" : "balance",
+                      list.length,
+                    )}
+                  >
+                    {list.length}
+                  </span>
                 </summary>
                 {list
                   .sort((a, b) => a.date.localeCompare(b.date))
@@ -168,14 +208,30 @@ export function Today({
                       key={o.id}
                       onClick={() => open(o)}
                     >
-                      {o.name} · {o.date} · {money(o.total - paid(s, o.id))}
+                      <span>
+                        {o.name} · {o.date}
+                      </span>
+                      <b
+                        data-tone={tone(
+                          rows === pending ? "review" : "balance",
+                          o.total - paid(s, o.id),
+                        )}
+                      >
+                        {money(o.total - paid(s, o.id))}
+                      </b>
                     </button>
                   ))}
               </details>
             );
           })}
           <button className="text-button" onClick={() => go("Suppliers")}>
-            {late.length} overdue supplier invoices →
+            <span
+              className="metric-count"
+              data-tone={tone("balance", late.length)}
+            >
+              {late.length}
+            </span>{" "}
+            overdue supplier invoices →
           </button>
           <div className="vline">
             <button className="primary" onClick={() => start({})}>
@@ -481,7 +537,10 @@ export function Editor({
           {old && "Original " + money(old.total) + " · "}Paid {money(received)}
         </span>
         <strong>
-          Total {money(total)} · Due {money(total - received - cents(deposit))}
+          Total {money(total)} · Due{" "}
+          <span data-tone={tone("balance", total - received - cents(deposit))}>
+            {money(total - received - cents(deposit))}
+          </span>
         </strong>
       </div>
       {error && (

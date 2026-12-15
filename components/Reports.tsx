@@ -1,4 +1,5 @@
 "use client";
+import { tone } from "@/lib/metric";
 import { useMemo, useState } from "react";
 import { BarChart3, Printer } from "lucide-react";
 import { today, money, monthlyReport, paid, type State } from "@/lib/domain";
@@ -59,7 +60,7 @@ export function Reports({ state }: { state: State }) {
     ["Payroll", report.payrollPaid, "terracotta"],
     ["Other costs", report.otherExpenses, "grey"],
   ] as const;
-  const max = Math.max(...chart.map((x) => x[1]), 1);
+  const max = Math.max(...chart.map((x) => Math.abs(x[1])), 1);
   const statuses = ["Pending", "Confirmed", "Preparing", "Completed"].map(
     (status) => ({
       status,
@@ -162,13 +163,18 @@ export function Reports({ state }: { state: State }) {
         {trend.map((t) => (
           <div className="vline" key={t.m}>
             <b>{t.m}</b>
-            <span>In {money(t.received)}</span>
-            <span>Out {money(t.cost)}</span>
-            <strong>Net {money(t.net)}</strong>
+            <span data-tone={tone("net", t.received)}>
+              In {money(t.received)}
+            </span>
+            <span data-tone={tone("expense", t.cost)}>Out {money(t.cost)}</span>
+            <strong data-tone={tone("net", t.net)}>Net {money(t.net)}</strong>
           </div>
         ))}
         <p>
-          Net change from previous month: {money(trend[5].net - trend[4].net)}
+          Net change from previous month:{" "}
+          <b data-tone={tone("net", trend[5].net - trend[4].net)}>
+            {money(trend[5].net - trend[4].net)}
+          </b>
         </p>
         <h3>
           Confirmed order value:{" "}
@@ -195,7 +201,7 @@ export function Reports({ state }: { state: State }) {
             <span>
               {["Today or later", "1–7 days", "8–30 days", "31+ days"][i]}
             </span>
-            <b>{money(n)}</b>
+            <b data-tone={tone("balance", n)}>{money(n)}</b>
           </div>
         ))}
         <h3>Unpaid supplier invoices · all dates</h3>
@@ -211,7 +217,10 @@ export function Reports({ state }: { state: State }) {
           .map(({ name, t }) => (
             <div className="vline" key={t.id}>
               {name} · {t.reference} · {t.dueDate || "No due date"} ·{" "}
-              {money(t.amount - t.paid)}
+              <b data-tone="urgent">
+                {money(t.amount - t.paid)}{" "}
+                {t.dueDate && t.dueDate < today() ? "overdue" : "due"}
+              </b>
             </div>
           ))}
       </section>
@@ -223,23 +232,31 @@ export function Reports({ state }: { state: State }) {
           <ReportStat
             label="Order value"
             value={money(report.orderValue)}
+            color={tone("info", report.orderValue)}
             note={`${report.orders.length} non-cancelled orders`}
           />
           <ReportStat
             label="Cash received"
             value={money(report.received)}
+            color={tone("net", report.received)}
             note="Payments less refunds"
           />
           <ReportStat
             label="Operating expenses"
             value={money(report.expenses)}
+            color={tone("expense", report.expenses)}
             note="Suppliers, payroll and other"
           />
           <ReportStat
             label="Net cash movement"
             value={money(report.netCash)}
+            color={tone("net", report.netCash)}
             note={
-              report.netCash >= 0 ? "Positive cash flow" : "Negative cash flow"
+              report.netCash === 0
+                ? "No net change"
+                : report.netCash > 0
+                  ? "Positive cash flow"
+                  : "Negative cash flow"
             }
           />
         </div>
@@ -258,12 +275,31 @@ export function Reports({ state }: { state: State }) {
                   <div className="bar-track">
                     <i
                       className={`bar-fill ${color}`}
+                      data-tone={tone(
+                        color === "sage"
+                          ? "net"
+                          : color === "green"
+                            ? "info"
+                            : "expense",
+                        value,
+                      )}
                       style={{
-                        width: `${Math.max(value ? 4 : 0, (value / max) * 100)}%`,
+                        width: `${Math.max(value ? 4 : 0, (Math.abs(value) / max) * 100)}%`,
                       }}
                     />
                   </div>
-                  <b>{money(value)}</b>
+                  <b
+                    data-tone={tone(
+                      color === "sage"
+                        ? "net"
+                        : color === "green"
+                          ? "info"
+                          : "expense",
+                      value,
+                    )}
+                  >
+                    {money(value)}
+                  </b>
                 </div>
               ))}
             </div>
@@ -284,7 +320,9 @@ export function Reports({ state }: { state: State }) {
               </div>
               <div>
                 <dt>Customer balances</dt>
-                <dd>{money(report.outstanding)}</dd>
+                <dd data-tone={tone("balance", report.outstanding)}>
+                  {money(report.outstanding)}
+                </dd>
               </div>
               <div>
                 <dt>Supplier invoices</dt>
@@ -298,7 +336,18 @@ export function Reports({ state }: { state: State }) {
             <div className="status-strip">
               {statuses.map((x) => (
                 <span key={x.status}>
-                  <b>{x.count}</b>
+                  <b
+                    data-tone={tone(
+                      x.status === "Pending"
+                        ? "review"
+                        : x.status === "Completed"
+                          ? "paid"
+                          : "info",
+                      x.count,
+                    )}
+                  >
+                    {x.count}
+                  </b>
                   {x.status}
                 </span>
               ))}
@@ -336,7 +385,12 @@ export function Reports({ state }: { state: State }) {
               </span>
               <span>{order.status}</span>
               <span className="number">{money(order.total)}</span>
-              <span className="number">{money(paid(state, order.id))}</span>
+              <span
+                className="number"
+                data-tone={tone("net", paid(state, order.id))}
+              >
+                {money(paid(state, order.id))}
+              </span>
             </div>
           ))}
           {!report.orders.length && (
@@ -374,7 +428,13 @@ export function Reports({ state }: { state: State }) {
               </span>
               <span>{transaction.lines.length || "—"}</span>
               <span className="number">{money(transaction.amount)}</span>
-              <span className="number">
+              <span
+                className="number"
+                data-tone={tone(
+                  "balance",
+                  transaction.amount - transaction.paid,
+                )}
+              >
                 {money(transaction.amount - transaction.paid)}
               </span>
             </div>
@@ -387,7 +447,9 @@ export function Reports({ state }: { state: State }) {
         </div>
         <div className="report-total">
           <span>Supplier cash paid this period</span>
-          <strong>{money(report.supplierPaid)}</strong>
+          <strong data-tone={tone("expense", report.supplierPaid)}>
+            {money(report.supplierPaid)}
+          </strong>
         </div>
       </section>
       <section className="panel report-section" data-report-section="payroll">
@@ -438,7 +500,9 @@ export function Reports({ state }: { state: State }) {
         </div>
         <div className="report-total">
           <span>Total payroll paid</span>
-          <strong>{money(report.payrollPaid)}</strong>
+          <strong data-tone={tone("expense", report.payrollPaid)}>
+            {money(report.payrollPaid)}
+          </strong>
         </div>
       </section>
       <section className="panel report-section" data-report-section="summary">
@@ -463,7 +527,13 @@ export function Reports({ state }: { state: State }) {
                 {entry.reference}
                 <small>{entry.note}</small>
               </span>
-              <span className="number">
+              <span
+                className="number"
+                data-tone={tone(
+                  entry.kind === "payment" ? "net" : entry.kind,
+                  entry.amount,
+                )}
+              >
                 {entry.kind === "expense" || entry.kind === "refund"
                   ? "−"
                   : "+"}
@@ -478,18 +548,20 @@ export function Reports({ state }: { state: State }) {
 }
 
 function ReportStat({
+  color,
   label,
   value,
   note,
 }: {
   label: string;
   value: string;
+  color: string;
   note: string;
 }) {
   return (
     <div className="stat">
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong data-tone={color}>{value}</strong>
       <small>{note}</small>
     </div>
   );

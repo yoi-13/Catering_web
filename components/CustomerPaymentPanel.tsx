@@ -1,4 +1,5 @@
 "use client";
+import { tone } from "@/lib/metric";
 import { useRef, useState, type FormEvent } from "react";
 import { Plus, ArrowRight } from "lucide-react";
 import {
@@ -76,9 +77,15 @@ export default function CustomerPaymentPanel({
           </div>
           <div>
             <small>Net received</small>
-            <strong>{money(ctx.net)}</strong>
+            <strong data-tone={tone("net", ctx.net)}>{money(ctx.net)}</strong>
           </div>
-          <div className="payment-context-due">
+          <div
+            className="payment-context-due"
+            data-tone={tone(
+              "balance",
+              order.status === "Cancelled" ? 0 : ctx.balance,
+            )}
+          >
             <small>Remaining balance</small>
             <strong>
               {order.status === "Cancelled" ? "Not due" : money(ctx.balance)}
@@ -176,7 +183,10 @@ function LedgerEntry({ entry: e }: { entry: Entry }) {
         {e.note && <small>{e.note}</small>}
         <ReceiptLink file={e.receipt} />
       </div>
-      <strong className={e.kind === "refund" ? "refund-amount" : ""}>
+      <strong
+        data-tone={tone(e.kind === "refund" ? "refund" : "net", e.amount)}
+        className={e.kind === "refund" ? "refund-amount" : ""}
+      >
         {e.kind === "refund" ? "−" : "+"}
         {money(e.amount)}
       </strong>
@@ -379,22 +389,36 @@ function PaymentEntryForm({
           <h4>After this {label}</h4>
           <div>
             <span>Previously received (net)</span>
-            <b>{money(preview.summary.net)}</b>
+            <b data-tone={tone("net", preview.summary.net)}>
+              {money(preview.summary.net)}
+            </b>
           </div>
           <div>
             <span>{kind === "payment" ? "New payment" : "New refund"}</span>
-            <b>
+            <b
+              data-tone={tone(
+                kind === "refund" ? "refund" : "net",
+                preview.cents,
+              )}
+            >
               {kind === "refund" ? "−" : "+"}
               {money(preview.cents)}
             </b>
           </div>
           <div>
             <span>New net received</span>
-            <b>{money(preview.netAfter)}</b>
+            <b data-tone={tone("net", preview.netAfter)}>
+              {money(preview.netAfter)}
+            </b>
           </div>
           <div className="preview-final">
             <span>Remaining balance</span>
-            <b>
+            <b
+              data-tone={tone(
+                "balance",
+                order.status === "Cancelled" ? 0 : preview.balanceAfter,
+              )}
+            >
               {order.status === "Cancelled"
                 ? "Not due"
                 : money(preview.balanceAfter)}
