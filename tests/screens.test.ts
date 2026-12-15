@@ -104,3 +104,34 @@ test("activity formats portions, currency and malformed legacy records", () => {
   assert.match(rows[0].after, /15 × RM/);
   assert.match(rows[1].after, /330.00/);
 });
+
+test("tracking orders newest first, in Malaysia time, and shows the current stage", () => {
+  const entries = [
+    { at: "2026-02-01T00:00:00Z", action: "checkout" },
+    { at: "2026-02-01T02:30:00Z", action: "status", changes: ["Preparing"] },
+  ];
+  const html = renderToStaticMarkup(
+    React.createElement(OrderActivity, {
+      entries,
+      order: { created: entries[0].at, status: "Preparing" },
+    }),
+  );
+  assert.match(html, /10:30/);
+  assert.match(html, /Next: mark completed/);
+  assert.ok(
+    html.indexOf("Food preparation started") < html.indexOf("Order requested"),
+  );
+});
+test("tracking keeps old financial entries neutral and folds long histories", () => {
+  const entries = Array.from({ length: 6 }, (_, i) => ({
+    at: "2026-01-01T0" + i + ":00:00Z",
+    action: "entry",
+    changes: ["1250"],
+  }));
+  const html = renderToStaticMarkup(
+    React.createElement(OrderActivity, { entries }),
+  );
+  assert.match(html, /See more \(2\)/);
+  assert.match(html, /Transaction recorded/);
+  assert.doesNotMatch(html, /Payment received/);
+});

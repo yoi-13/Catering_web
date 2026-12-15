@@ -788,6 +788,7 @@ function OrderDrawer({
         )}
         {tab === "details" && (
           <OrderActivity
+            order={o}
             entries={state.audit.filter((a) => a.target === o.id)}
           />
         )}

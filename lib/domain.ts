@@ -317,6 +317,12 @@ export type State = {
     actor?: string;
     target?: string;
     changes?: string[];
+    transaction?: {
+      kind: "payment" | "refund";
+      amount: number;
+      method: string;
+      reference: string;
+    };
   }[];
 };
 export const initial: State = {
@@ -812,6 +818,16 @@ export function manualOrder(
     action: v.draft ? "quotation" : original ? "amend" : "create",
     actor,
     target: id,
+    ...(v.deposit
+      ? {
+          transaction: {
+            kind: "payment" as const,
+            amount: v.deposit,
+            method: s.entries[0].category,
+            reference: "",
+          },
+        }
+      : {}),
     changes,
   });
   return o;
@@ -1495,7 +1511,23 @@ export function mutate(
       })
       .parse(v);
   } else throw Error("Unknown action.");
+  const transaction =
+    action === "entry" || action === "confirm"
+      ? s.entries.find(
+          (e) => e.id === (action === "entry" ? v.id : v.paymentId),
+        )
+      : undefined;
   s.audit.unshift({
+    ...(transaction && transaction.kind !== "expense"
+      ? {
+          transaction: {
+            kind: transaction.kind,
+            amount: transaction.amount,
+            method: transaction.category,
+            reference: transaction.reference,
+          },
+        }
+      : {}),
     at: new Date().toISOString(),
     action,
     actor,
