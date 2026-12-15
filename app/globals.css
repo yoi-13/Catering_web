@@ -4952,3 +4952,230 @@ details.v2.panel {
     padding: 16px;
   }
 }
+
+/* Booking details and order history */
+#service-plan {
+  scroll-margin-top: 20px;
+  border: 1px solid #d7c1b5;
+  border-radius: 16px;
+  background: white;
+  overflow: hidden;
+  margin: 0 0 36px;
+  box-shadow: 0 6px 24px #5826310a;
+}
+#service-plan:focus-within {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px #782f4015;
+}
+.plan-progress {
+  background: var(--brand-deep);
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  color: #f2dfe2;
+  padding: 15px 28px;
+  font-size: 14px;
+}
+.plan-progress strong {
+  color: white;
+}
+.plan-progress span {
+  padding-left: 24px;
+  border-left: 1px solid #ffffff54;
+}
+#service-plan .vplanner {
+  border: none;
+  padding: 25px 28px;
+  margin: 0;
+}
+.plan-title {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  margin-bottom: 21px;
+}
+.plan-title > span {
+  background: var(--brand-soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  flex: none;
+}
+.plan-title h2 {
+  font: 700 31px/1.1 var(--editorial);
+  margin: 0;
+  color: var(--brand);
+}
+.plan-title p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+#service-plan input {
+  border: 1px solid #bcaba2;
+  background: #fffdfb;
+  min-height: 47px;
+  font-size: 16px;
+}
+#service-plan input:focus {
+  border-color: var(--brand);
+}
+.plan-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.plan-actions b {
+  display: block;
+  margin-bottom: 5px;
+}
+.plan-actions button {
+  min-height: 46px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.plan-actions button:disabled {
+  cursor: not-allowed;
+}
+#dish-list {
+  scroll-margin-top: 18px;
+}
+#dish-list:focus {
+  outline: none;
+}
+.activity {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffdfb;
+  overflow-wrap: anywhere;
+}
+.activity summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--brand);
+  font-weight: 700;
+  padding: 16px;
+}
+.activity summary::-webkit-details-marker {
+  display: none;
+}
+.activity summary small {
+  background: var(--brand-soft);
+  padding: 3px 8px;
+  border-radius: 20px;
+}
+.activity summary svg:last-child {
+  margin-left: auto;
+}
+.activity[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.activity ol {
+  list-style: none;
+  padding: 0 18px 0 24px;
+  margin: 0;
+}
+.activity li {
+  position: relative;
+  border-left: 1px solid #d9c7ba;
+  padding: 0 0 20px 18px;
+}
+.activity li:last-child {
+  border-color: transparent;
+}
+.activity li:before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: -5px;
+  width: 9px;
+  height: 9px;
+  background: var(--gold);
+  border-radius: 50%;
+}
+.activity li:first-child:before {
+  background: var(--brand);
+}
+.activity li header {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.activity li small,
+.activity time {
+  font-size: 12px;
+  color: var(--muted);
+}
+.activity dl {
+  margin: 10px 0 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+}
+.activity dl > div {
+  padding: 10px 0;
+  font-size: 13px;
+}
+.activity dl > div + div {
+  border-top: 1px solid var(--line);
+}
+.activity dt {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.activity dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--muted);
+}
+.activity dd strong {
+  color: var(--brand-deep);
+}
+.activity > p {
+  padding: 0 16px;
+}
+@media (max-width: 650px) {
+  .plan-progress {
+    padding: 13px 16px;
+    font-size: 12px;
+    gap: 10px;
+  }
+  .plan-progress span {
+    padding-left: 10px;
+  }
+  #service-plan .vplanner {
+    padding: 18px 16px;
+  }
+  .plan-title h2 {
+    font-size: 26px;
+  }
+  .plan-title > span {
+    display: none;
+  }
+  .plan-actions button {
+    width: 100%;
+  }
+  .activity ol {
+    padding: 0 12px 0 15px;
+  }
+  .activity li {
+    padding-left: 12px;
+  }
+}

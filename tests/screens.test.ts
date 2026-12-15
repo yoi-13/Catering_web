@@ -69,3 +69,38 @@ test("draft preview only offers quotation and reports show trends", () => {
     /Cash trend/,
   );
 });
+
+import { OrderActivity, changesFor } from "../components/OrderActivity";
+test("activity shows the actual amendment, not JSON or field-order differences", () => {
+  const event = {
+    action: "amend",
+    actor: "demo",
+    at: "2026-12-15T01:51:09Z",
+    changes: [
+      'name: "Old" → "Hafizah"',
+      'items: [{"qty":10,"name":"Feast","price":2200}] → [{"name":"Feast","price":2200,"qty":10}]',
+    ],
+  };
+  assert.deepEqual(changesFor(event), [
+    { label: "Customer", before: "Old", after: "Hafizah" },
+  ]);
+  const html = renderToStaticMarkup(
+    React.createElement(OrderActivity, { entries: [event] }),
+  );
+  assert.match(html, /Order amended/);
+  assert.doesNotMatch(html, /price|qty|menuId/);
+});
+test("activity formats portions, currency and malformed legacy records", () => {
+  const rows = changesFor({
+    action: "amend",
+    at: "",
+    changes: [
+      'items: [{"name":"Feast","price":2200,"qty":10}] → [{"name":"Feast","price":2200,"qty":15}]',
+      "items: unexpected",
+      "total: 22000 → 33000",
+    ],
+  });
+  assert.equal(rows.length, 2);
+  assert.match(rows[0].after, /15 × RM/);
+  assert.match(rows[1].after, /330.00/);
+});

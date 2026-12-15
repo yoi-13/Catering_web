@@ -26,6 +26,7 @@ import {
   type OrderSort,
   type DateFilter,
 } from "@/lib/order-workspace";
+import { OrderActivity } from "./OrderActivity";
 import CustomerPaymentPanel from "./CustomerPaymentPanel";
 
 import { Documents } from "./Documents";
@@ -786,24 +787,9 @@ function OrderDrawer({
           </>
         )}
         {tab === "details" && (
-          <details className="v2">
-            <summary>Order activity</summary>
-            {state.audit
-              .filter((a) => a.target === o.id)
-              .map((a, i) => (
-                <div key={i}>
-                  <b>
-                    {a.action} · {a.actor} ·{" "}
-                    {new Date(a.at).toLocaleString("en-MY", {
-                      timeZone: "Asia/Kuala_Lumpur",
-                    })}
-                  </b>
-                  {a.changes?.map((c, j) => (
-                    <p key={j}>{c}</p>
-                  ))}
-                </div>
-              ))}
-          </details>
+          <OrderActivity
+            entries={state.audit.filter((a) => a.target === o.id)}
+          />
         )}
         {tab === "payments" && (
           <CustomerPaymentPanel

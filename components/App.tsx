@@ -108,6 +108,7 @@ export default function App({ connected }: { connected: boolean }) {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [editor, setEditor] = useState<Edit | null>(null);
   const [booking, B] = useState({ date: "", time: "", pax: "" });
+  const [pendingDish, pickDish] = useState<Menu | null>(null);
   const [availability, A] = useState("");
   const guests = Number(booking.pax) || state.settings.minPax;
   const [category, setCategory] = useState("All");
@@ -201,7 +202,13 @@ export default function App({ connected }: { connected: boolean }) {
   }, [cart, booking, ready]);
   useEffect(() => {
     A("");
-    if (!ready || !booking.date || !["checkout", "shop"].includes(view)) return;
+    if (
+      !ready ||
+      !booking.date ||
+      !booking.pax ||
+      !["checkout", "shop"].includes(view)
+    )
+      return;
     let active = true;
     A("Checking availability…");
     const timer = setTimeout(async () => {
@@ -224,9 +231,51 @@ export default function App({ connected }: { connected: boolean }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [booking.date, guests, connected, ready, state, view]);
+  }, [booking.date, booking.pax, guests, connected, ready, state, view]);
+  const validPlan =
+    booking.date >= earliestDay(state) &&
+    !!booking.time &&
+    !!booking.pax &&
+    Number.isInteger(guests) &&
+    guests >= state.settings.minPax &&
+    guests <= 10000;
+  const blocked = availability.startsWith("Unavailable");
+  const checking = availability.startsWith("Checking");
+  function focusPlan() {
+    const form = document.getElementById(
+      "service-plan",
+    ) as HTMLFormElement | null;
+    form?.scrollIntoView({ block: "center" });
+    (
+      form?.querySelector<HTMLInputElement>("input:invalid") ??
+      form?.querySelector<HTMLInputElement>("input")
+    )?.focus({ preventScroll: true });
+  }
+  function addDish(m: Menu) {
+    if (!validPlan || blocked || checking) {
+      pickDish(m);
+      focusPlan();
+      return;
+    }
+    pickDish(null);
+    qty(m.id, guests);
+  }
   const planner = (
     <div className="vplanner">
+      {view === "shop" && (
+        <header className="plan-title">
+          <span>
+            <CalendarDays size={24} />
+          </span>
+          <div>
+            <h2>Plan your catering</h2>
+            <p>
+              Choose a date, time and guest count. Each dish starts with one
+              portion per guest.
+            </p>
+          </div>
+        </header>
+      )}
       <div className="three-col">
         <label>
           Catering date
@@ -257,16 +306,43 @@ export default function App({ connected }: { connected: boolean }) {
             name="pax"
             min={state.settings.minPax}
             max={10000}
-            placeholder={String(state.settings.minPax)}
+            placeholder={"Minimum " + state.settings.minPax}
             value={booking.pax}
             onChange={(e) => B({ ...booking, pax: e.target.value })}
           />
         </label>
       </div>
-      <small role="status">
-        {availability ||
-          "Set guests to prefill new dishes. Adjust each quantity separately."}
-      </small>
+      <div className="plan-actions">
+        <div role="status">
+          {view === "shop" && pendingDish && (
+            <b>Complete your details to add {pendingDish.name}.</b>
+          )}
+          <small className={blocked ? "form-error" : ""}>
+            {availability ||
+              (view === "shop"
+                ? "Minimum " +
+                  state.settings.minPax +
+                  " guests · " +
+                  state.settings.leadDays +
+                  " days’ notice"
+                : "Changing guests won’t change portions already selected.")}
+          </small>
+        </div>
+        {view === "shop" && (
+          <button
+            className="primary"
+            disabled={checking || blocked}
+            type="submit"
+          >
+            {checking
+              ? "Checking…"
+              : pendingDish
+                ? "Add " + pendingDish.name
+                : "Choose dishes"}{" "}
+            <ArrowRight size={17} />
+          </button>
+        )}
+      </div>
     </div>
   );
   function save(s: State) {
@@ -330,6 +406,7 @@ export default function App({ connected }: { connected: boolean }) {
       [id]: Math.max(0, Math.min(10000, (c[id] || 0) + n)),
     }));
   const go = (v: string) => {
+    pickDish(null);
     setView(v);
     setNotice("");
     if (v !== "track")
@@ -1467,15 +1544,8 @@ export default function App({ connected }: { connected: boolean }) {
                       you need, and tell us when and where to deliver your food.
                     </p>
                     <div className="row wrap">
-                      <button
-                        className="primary"
-                        onClick={() =>
-                          document
-                            .getElementById("menu")
-                            ?.scrollIntoView({ behavior: "smooth" })
-                        }
-                      >
-                        Explore menu <ArrowRight size={17} />
+                      <button className="primary" onClick={focusPlan}>
+                        Start your order <ArrowRight size={17} />
                       </button>
                       <button
                         className="hero-link"
@@ -1499,9 +1569,31 @@ export default function App({ connected }: { connected: boolean }) {
                   </div>
                 </section>
                 <section id="menu" className="menu-section">
-                  {planner}
+                  <form
+                    id="service-plan"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!validPlan || checking || blocked) return;
+                      if (pendingDish) {
+                        addDish(pendingDish);
+                        setNotice(
+                          pendingDish.name + " added · " + guests + " portions",
+                        );
+                      }
+                      document.getElementById("dish-list")?.focus();
+                    }}
+                  >
+                    <div className="plan-progress" aria-label="Ordering steps">
+                      <strong>1 · Booking details</strong>
+                      <span>2 · Choose dishes</span>
+                      <span>3 · Review order</span>
+                    </div>
+                    {planner}
+                  </form>
                   <div className="section-heading">
-                    <h2>Choose your menu</h2>
+                    <h2 id="dish-list" tabIndex={-1}>
+                      Choose your menu
+                    </h2>
                     <label className="search shop-search">
                       <Search size={18} />
                       <input
@@ -1584,15 +1676,7 @@ export default function App({ connected }: { connected: boolean }) {
                               <button
                                 className="add-button"
                                 aria-label={"Add " + m.name}
-                                onClick={() =>
-                                  qty(
-                                    m.id,
-                                    Math.min(
-                                      10000,
-                                      Math.max(1, Math.floor(guests)),
-                                    ),
-                                  )
-                                }
+                                onClick={() => addDish(m)}
                               >
                                 <Plus size={17} /> Add
                               </button>
