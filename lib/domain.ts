@@ -1,6 +1,7 @@
 import { malaysiaDay } from "./order-workspace";
 import { z } from "zod";
 export type Menu = {
+  deletedAt?: string;
   id: string;
   name: string;
   description: string;
@@ -92,6 +93,8 @@ export function photoUrl(
   item: { photo?: string; image?: Attachment; id?: string },
   admin = false,
 ) {
+  if (item.image?.path.startsWith("data:image/webp;base64,"))
+    return item.image.path;
   if (item.image)
     return `/api/files?${admin ? "path" : "gallery"}=${encodeURIComponent(item.image.path)}`;
   const key = item.photo || (item.id && menuPhotos[item.id]);
@@ -423,6 +426,15 @@ const galleryImageSchema = z.object({
   path: z.string().regex(/^gallery\/[a-f0-9-]+\.(png|jpg|webp)$/),
   name: text,
 });
+const demoImageSchema = galleryImageSchema.or(
+  z.object({
+    name: text,
+    path: z
+      .string()
+      .max(550000)
+      .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/),
+  }),
+);
 const photoSchema = z.enum(demoPhotos);
 const nonnegative = z.number().int().min(0).max(100000000);
 const day = z
@@ -837,6 +849,7 @@ export function mutate(
   action: string,
   data: unknown,
   actor = "Owner",
+  localDemo = false,
 ) {
   normalizeState(s);
   const v = data as Record<string, unknown>;
@@ -1018,6 +1031,18 @@ export function mutate(
       ...s.recipes.filter((r) => r.menuId !== recipe.menuId),
       recipe,
     ];
+  } else if (action === "delete_menu" || action === "restore_menu") {
+    const { id } = z.object({ id: text, confirmed: z.literal(true) }).parse(v);
+    const menu = s.menus.find((m) => m.id === id);
+    if (!menu) throw Error("Dish not found.");
+    if (action === "delete_menu") {
+      if (menu.deletedAt) throw Error("Dish already deleted.");
+      menu.deletedAt = new Date().toISOString();
+    } else {
+      if (!menu.deletedAt) throw Error("Dish is not in Deleted menus.");
+      delete menu.deletedAt;
+    }
+    menu.active = false;
   } else if (action === "menu") {
     const m = z
       .object({
@@ -1029,10 +1054,12 @@ export function mutate(
         active: z.boolean(),
         emoji: z.string().max(10),
         photo: photoSchema.optional(),
-        image: galleryImageSchema.optional(),
+        image: (localDemo ? demoImageSchema : galleryImageSchema).optional(),
       })
       .parse(v);
     const i = s.menus.findIndex((x) => x.id === m.id);
+    if (s.menus[i]?.deletedAt)
+      throw Error("Restore this dish before editing it.");
     if (i < 0) s.menus.push(m);
     else s.menus[i] = m;
   } else if (action === "showcase") {
@@ -1045,7 +1072,7 @@ export function mutate(
         guests: z.number().int().min(1).max(100000),
         description: z.string().trim().min(1).max(1000),
         photo: photoSchema,
-        image: galleryImageSchema.optional(),
+        image: (localDemo ? demoImageSchema : galleryImageSchema).optional(),
         active: z.boolean(),
         illustrative: z.boolean(),
       })

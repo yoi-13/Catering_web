@@ -24,6 +24,8 @@ import {
   ShoppingBag,
   ConciergeBell,
   LayoutDashboard,
+  Trash2,
+  RotateCcw,
   PanelLeftClose,
   PanelLeftOpen,
   Truck,
@@ -124,6 +126,7 @@ export default function App({ connected }: { connected: boolean }) {
     null,
   );
   const [edit, setEdit] = useState<Menu | null>(null);
+  const [menuPhotoFailed, setMenuPhotoFailed] = useState(false);
   const [menuUploading, setMenuUploading] = useState(false);
   const [orderInitialStatus, setOrderInitialStatus] = useState("All");
   const [entryOpen, setEntryOpen] = useState(false);
@@ -371,7 +374,13 @@ export default function App({ connected }: { connected: boolean }) {
     </div>
   );
   function save(s: State) {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    try {
+      localStorage.setItem(KEY, JSON.stringify(s));
+    } catch {
+      throw Error(
+        "Browser storage is full or unavailable. Try a smaller photo or enable site storage.",
+      );
+    }
     setState(s);
   }
   async function run(work: () => Promise<void>) {
@@ -391,7 +400,7 @@ export default function App({ connected }: { connected: boolean }) {
       await refresh(true);
     } else {
       const s = structuredClone(state);
-      mutate(s, action, data);
+      mutate(s, action, data, "Demo", true);
       save(s);
     }
     setNotice("Saved successfully.");
@@ -898,8 +907,9 @@ export default function App({ connected }: { connected: boolean }) {
                 {section === "Menus" && (
                   <button
                     className="primary"
-                    disabled={menuUploading}
-                    onClick={() =>
+                    disabled={busy || menuUploading || !!edit}
+                    onClick={() => {
+                      setMenuPhotoFailed(false);
                       setEdit({
                         id: uid(),
                         name: "",
@@ -909,8 +919,8 @@ export default function App({ connected }: { connected: boolean }) {
                         active: true,
                         emoji: "",
                         photo: "celebration",
-                      })
-                    }
+                      });
+                    }}
                   >
                     <Plus size={17} /> Add menu
                   </button>
@@ -979,7 +989,7 @@ export default function App({ connected }: { connected: boolean }) {
                       className="panel editor"
                       onSubmit={(e) => {
                         const f = form(e);
-                        if (menuUploading) return;
+                        if (menuUploading || menuPhotoFailed || busy) return;
                         run(async () => {
                           await change("menu", {
                             ...edit,
@@ -995,7 +1005,11 @@ export default function App({ connected }: { connected: boolean }) {
                       }}
                     >
                       <div className="panel-heading">
-                        <h3>Edit menu</h3>
+                        <h3>
+                          {state.menus.some((m) => m.id === edit.id)
+                            ? "Edit menu"
+                            : "Add menu"}
+                        </h3>
                         <button
                           type="button"
                           className="icon-button"
@@ -1028,8 +1042,11 @@ export default function App({ connected }: { connected: boolean }) {
                         value={edit}
                         connected={connected}
                         onPending={setMenuUploading}
+                        onFailed={setMenuPhotoFailed}
                         onChange={(p) =>
-                          setEdit((old) => (old ? { ...old, ...p } : old))
+                          setEdit((old) =>
+                            old?.id === edit.id ? { ...old, ...p } : old,
+                          )
                         }
                       />
                       <div className="row top-space">
@@ -1056,7 +1073,7 @@ export default function App({ connected }: { connected: boolean }) {
                         </label>
                         <button
                           className="primary"
-                          disabled={busy || menuUploading}
+                          disabled={busy || menuUploading || menuPhotoFailed}
                         >
                           Save menu
                         </button>
@@ -1064,33 +1081,110 @@ export default function App({ connected }: { connected: boolean }) {
                     </form>
                   )}
                   <div className="menu-grid">
-                    {state.menus.map((m) => (
-                      <div className="panel menu-admin" key={m.id}>
-                        <img
-                          className="admin-menu-photo"
-                          src={photoUrl(m, true)}
-                          alt={m.name}
-                        />
-                        <div>
-                          <small className="eyebrow">
-                            {m.category === "Packages" ? "Mains" : m.category}
-                          </small>
-                          <h3>{m.name}</h3>
-                          <p className="muted">{m.description}</p>
-                          <div className="row between">
-                            <b>{money(m.price)} / pax</b>
-                            {badge(m.active ? "Available" : "Archived")}
+                    {state.menus
+                      .filter((m) => !m.deletedAt)
+                      .map((m) => (
+                        <div className="panel menu-admin" key={m.id}>
+                          <img
+                            className="admin-menu-photo"
+                            src={photoUrl(m, true)}
+                            alt={m.name}
+                          />
+                          <div>
+                            <small className="eyebrow">
+                              {m.category === "Packages" ? "Mains" : m.category}
+                            </small>
+                            <h3>{m.name}</h3>
+                            <p className="muted">{m.description}</p>
+                            <div className="row between">
+                              <b>{money(m.price)} / pax</b>
+                              {badge(m.active ? "Available" : "Archived")}
+                            </div>
+                          </div>
+                          <div className="dish-actions">
+                            <button
+                              className="secondary"
+                              disabled={busy || menuUploading}
+                              onClick={() => {
+                                setMenuPhotoFailed(false);
+                                setEdit(m);
+                                window.scrollTo({ top: 0, behavior: "smooth" });
+                              }}
+                            >
+                              Edit menu
+                            </button>
+                            <button
+                              type="button"
+                              className="danger-button"
+                              disabled={busy || menuUploading}
+                              aria-label={"Delete " + m.name}
+                              onClick={() => {
+                                if (
+                                  !confirm(
+                                    "Delete “" +
+                                      m.name +
+                                      "” from the menu? Existing orders and quotations will stay intact. You can restore it from Deleted menus.",
+                                  )
+                                )
+                                  return;
+                                run(async () => {
+                                  await change("delete_menu", {
+                                    id: m.id,
+                                    confirmed: true,
+                                  });
+                                  if (edit?.id === m.id) setEdit(null);
+                                  setCart((c) => {
+                                    const next = { ...c };
+                                    delete next[m.id];
+                                    return next;
+                                  });
+                                  if (pendingDish?.id === m.id) pickDish(null);
+                                  setNotice(
+                                    m.name +
+                                      " deleted. Restore it under Deleted menus.",
+                                  );
+                                });
+                              }}
+                            >
+                              <Trash2 size={16} />
+                              Delete
+                            </button>
                           </div>
                         </div>
-                        <button
-                          className="secondary"
-                          onClick={() => setEdit(m)}
-                        >
-                          Edit menu
-                        </button>
-                      </div>
-                    ))}
+                      ))}
                   </div>
+                  {state.menus.some((m) => m.deletedAt) && (
+                    <details className="panel v2 deleted-menus">
+                      <summary>
+                        Deleted menus (
+                        {state.menus.filter((m) => m.deletedAt).length})
+                      </summary>
+                      {state.menus
+                        .filter((m) => m.deletedAt)
+                        .map((m) => (
+                          <div className="vline" key={m.id}>
+                            <b>{m.name}</b>
+                            <button
+                              className="secondary"
+                              disabled={busy || menuUploading}
+                              onClick={() =>
+                                run(async () => {
+                                  await change("restore_menu", {
+                                    id: m.id,
+                                    confirmed: true,
+                                  });
+                                  setNotice(
+                                    "Restored as archived. Edit the dish to make it available.",
+                                  );
+                                })
+                              }
+                            >
+                              <RotateCcw size={16} /> Restore
+                            </button>
+                          </div>
+                        ))}
+                    </details>
+                  )}
                 </>
               )}
               {section === "Catering showcase" && (

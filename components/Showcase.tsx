@@ -27,67 +27,122 @@ const photoNames: Record<string, string> = {
   corporate: "Corporate luncheon",
   raya: "Hari Raya open house",
 };
+async function preparePhoto(
+  file: File,
+  connected: boolean,
+): Promise<Attachment> {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
+    throw Error("Choose a JPG, PNG or WebP image.");
+  if (!file.size || file.size > 15 * 1024 * 1024)
+    throw Error("Choose a photo up to 15 MB.");
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement("canvas");
+  try {
+    const scale = Math.min(
+      1,
+      (connected ? 1600 : 900) / Math.max(bitmap.width, bitmap.height),
+    );
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw Error("Unable to prepare this photo.");
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  } finally {
+    bitmap.close();
+  }
+  const name = file.name.slice(0, 200);
+  if (!connected) {
+    const path = canvas.toDataURL("image/webp", 0.8);
+    if (!path.startsWith("data:image/webp;") || path.length > 550000)
+      throw Error("Use a smaller photo or a browser with WebP support.");
+    return { path, name };
+  }
+  const blob = await new Promise<Blob | null>((done) =>
+    canvas.toBlob(done, "image/webp", 0.89),
+  );
+  if (!blob || blob.size > 3 * 1024 * 1024)
+    throw Error("Choose a smaller image and retry.");
+  const body = new FormData();
+  body.append("file", blob, name);
+  body.append("kind", "gallery");
+  const res = await fetch("/api/files", { method: "POST", body });
+  const data = await res.json();
+  if (!res.ok || !data.path) throw Error(data.error || "Upload failed.");
+  const preview = new Image();
+  preview.src = photoUrl({ image: data }, true);
+  try {
+    await preview.decode();
+  } catch {
+    throw Error(
+      "Could not load your uploaded photo from storage. Please retry.",
+    );
+  }
+  return data;
+}
 export function PhotoPicker({
   value,
   onChange,
   connected,
   onPending,
+  onFailed,
 }: {
   value: { photo?: string; image?: Attachment; id?: string };
   onChange: (value: { photo: string; image?: Attachment }) => void;
   connected: boolean;
   onPending?: (x: boolean) => void;
+  onFailed?: (x: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const selected = value.photo || "celebration";
+  const reset = () => {
+    setError("");
+    onFailed?.(false);
+  };
   return (
     <div className="photo-picker">
-      <img src={photoUrl(value, true)} alt="Selected image preview" />
+      <div className="photo-current">
+        <img
+          key={photoUrl(value, true)}
+          src={photoUrl(value, true)}
+          alt="Selected image preview"
+        />
+        <small>
+          {busy
+            ? "Preparing photo…"
+            : error
+              ? "Previous selection"
+              : value.image
+                ? "Your photo · " + value.image.name
+                : "Demo · " + photoNames[selected]}
+        </small>
+      </div>
       <div>
-        <label>
-          Photo from demo collection
-          <select
-            value={selected}
-            onChange={(e) =>
-              onChange({ photo: e.target.value, image: undefined })
-            }
-          >
-            {demoPhotos.map((p) => (
-              <option value={p} key={p}>
-                {photoNames[p]}
-              </option>
-            ))}
-          </select>
-        </label>
         <label className="photo-upload">
           <span>
-            <UploadCloud size={16} /> Upload your own photo
+            <UploadCloud size={16} />
+            {value.image ? "Replace your photo" : "Upload your own photo"}
           </span>
           <input
             type="file"
             aria-label="Upload your own photo"
             accept="image/png,image/jpeg,image/webp"
-            disabled={!connected || busy}
+            disabled={busy}
             onChange={async (e) => {
-              const file = e.target.files?.[0];
+              const input = e.currentTarget,
+                file = input.files?.[0];
               if (!file) return;
+              input.value = "";
               setBusy(true);
               onPending?.(true);
-              setError("");
+              reset();
               try {
-                if (file.size > 3 * 1024 * 1024)
-                  throw Error("Maximum photo size is 3 MB.");
-                const body = new FormData();
-                body.append("file", file);
-                body.append("kind", "gallery");
-                const r = await fetch("/api/files", { method: "POST", body });
-                const data = await r.json();
-                if (!r.ok) throw Error(data.error);
-                onChange({ photo: selected, image: data });
-              } catch (error) {
+                const image = await preparePhoto(file, connected);
+                onChange({ photo: selected, image });
+              } catch (err) {
+                onFailed?.(true);
                 setError(
-                  error instanceof Error ? error.message : "Upload failed.",
+                  err instanceof Error ? err.message : "Photo upload failed.",
                 );
               } finally {
                 setBusy(false);
@@ -96,26 +151,53 @@ export function PhotoPicker({
             }}
           />
         </label>
-        <small className="muted">
+        <small className="muted" role="status">
           {busy
-            ? "Uploading photo…"
+            ? "Uploading and checking your photo…"
             : connected
-              ? "JPG, PNG or WebP, up to 3 MB."
-              : "Custom uploads require a connected workspace."}
+              ? "JPG, PNG or WebP · up to 15 MB. Save to apply."
+              : "Stored in this browser only. Save to apply."}
         </small>
-        {value.image && (
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => onChange({ photo: selected, image: undefined })}
-          >
-            Use demo photo instead
-          </button>
-        )}
         {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
+          <div role="alert">
+            <p className="form-error">
+              {error} Retry or keep the previous selection.
+            </p>
+            <button type="button" className="secondary" onClick={reset}>
+              Keep previous selection
+            </button>
+          </div>
+        )}
+        {value.image ? (
+          <button
+            className="text-button"
+            disabled={busy}
+            type="button"
+            onClick={() => {
+              reset();
+              onChange({ photo: selected, image: undefined });
+            }}
+          >
+            Use a demo photo instead
+          </button>
+        ) : (
+          <label className="demo-choice">
+            Or select a demo photo
+            <select
+              value={selected}
+              disabled={busy}
+              onChange={(e) => {
+                reset();
+                onChange({ photo: e.target.value, image: undefined });
+              }}
+            >
+              {demoPhotos.map((p) => (
+                <option value={p} key={p}>
+                  {photoNames[p]}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
       </div>
     </div>

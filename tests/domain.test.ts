@@ -7,6 +7,7 @@ import {
   paid,
   monthlyReport,
   normalizeState,
+  photoUrl,
   emptyJob,
   ingredientRequirements,
   type State,
@@ -435,5 +436,45 @@ test("recipe planning multiplies servings, retains identity after menu rename an
       menuId: "m1",
       ingredients: [{ name: "Rice", unit: "moon", quantity: 1 }],
     }),
+  );
+});
+
+test("deleting a dish requires confirmation and preserves orders and draft quotes", () => {
+  const s = setup(),
+    m = structuredClone(s.menus[0]);
+  s.quotes = [structuredClone(s.orders[0])];
+  const before = structuredClone([s.orders, s.quotes]);
+  assert.throws(() => mutate(s, "delete_menu", { id: m.id }));
+  mutate(s, "delete_menu", { id: m.id, confirmed: true });
+  assert.ok(s.menus[0].deletedAt);
+  assert.equal(s.menus[0].active, false);
+  assert.throws(() => place(s, data(), "new", "b".repeat(64)), /unavailable/);
+  assert.throws(() => mutate(s, "menu", m), /Restore/);
+  assert.deepEqual([s.orders, s.quotes], before);
+  mutate(s, "restore_menu", { id: m.id, confirmed: true });
+  assert.equal(s.menus[0].deletedAt, undefined);
+  assert.equal(s.menus[0].active, false);
+  mutate(s, "menu", m);
+  assert.equal(s.menus[0].active, true);
+});
+test("custom menu photo takes precedence over the demo after a save and reload", () => {
+  const s = setup(),
+    image = { name: "dish.jpg", path: "gallery/abcdef-1234.webp" };
+  mutate(s, "menu", { ...s.menus[0], image, photo: "celebration" });
+  const m = normalizeState(JSON.parse(JSON.stringify(s))).menus[0];
+  assert.equal(photoUrl(m, true), "/api/files?path=gallery%2Fabcdef-1234.webp");
+  assert.equal(photoUrl(m), "/api/files?gallery=gallery%2Fabcdef-1234.webp");
+  mutate(s, "menu", { ...m, image: undefined });
+  assert.equal(photoUrl(s.menus[0]), "/demo/celebration.webp");
+});
+test("browser-only photos persist locally but cannot be submitted as server attachments", () => {
+  const s = setup(),
+    image = { name: "sample.webp", path: "data:image/webp;base64,UklGRg==" };
+  const payload = { ...s.menus[0], image };
+  assert.throws(() => mutate(s, "menu", payload));
+  mutate(s, "menu", payload, "Demo", true);
+  assert.equal(
+    photoUrl(normalizeState(JSON.parse(JSON.stringify(s))).menus[0]),
+    image.path,
   );
 });

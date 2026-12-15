@@ -41,16 +41,19 @@ export async function POST(req: NextRequest) {
       if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
         throw Error("Use a PNG, JPEG or WebP image; receipts also accept PDF.");
       try {
-        bytes = await sharp(bytes, { limitInputPixels: 16000000 })
+        const pipeline = sharp(bytes, { limitInputPixels: 16000000 })
           .rotate()
           .resize({
             width: 2400,
             height: 2400,
             fit: "inside",
             withoutEnlargement: true,
-          })
-          .png()
-          .toBuffer();
+          });
+        if (kind === "gallery") {
+          ext = "webp";
+          mime = "image/webp";
+          bytes = await pipeline.webp({ quality: 89 }).toBuffer();
+        } else bytes = await pipeline.png().toBuffer();
       } catch {
         throw Error(
           "This image could not be read. Choose a valid image under 16 megapixels.",

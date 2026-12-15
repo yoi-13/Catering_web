@@ -5456,3 +5456,42 @@ details.v2.panel {
     margin: 0;
   }
 }
+
+.menu-admin .dish-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+.menu-admin .dish-actions button {
+  margin: 0;
+  min-height: 40px;
+}
+.menu-admin .dish-actions .secondary {
+  flex: 1;
+}
+.menu-admin .dish-actions .danger-button {
+  background: none;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.menu-admin .dish-actions .danger-button:hover {
+  background: #fbe6e3;
+}
+.photo-current small {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--brand);
+  font-weight: 600;
+  margin-top: 7px;
+}
+.photo-picker .demo-choice,
+.photo-picker .text-button,
+.deleted-menus {
+  margin-top: 16px;
+}
+.photo-picker .form-error {
+  color: #922f27;
+}
