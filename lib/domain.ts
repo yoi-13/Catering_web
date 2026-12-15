@@ -59,7 +59,7 @@ export const demoEvents: ShowcaseEvent[] = [
     location: "Kuala Lumpur",
     guests: 350,
     description:
-      "Example wedding catering featuring freshly prepared Malaysian dishes served buffet-style for guests.",
+      "Nasi minyak, ayam masak merah and acar jelatah, served buffet-style for a wedding lunch.",
     photo: "wedding",
     active: true,
     illustrative: true,
@@ -71,7 +71,7 @@ export const demoEvents: ShowcaseEvent[] = [
     location: "Petaling Jaya",
     guests: 220,
     description:
-      "Example conference lunch catering with freshly prepared mains and refreshments for attendees.",
+      "Individual rice bowls, seasonal vegetables and chilled lime drinks for a working lunch.",
     photo: "corporate",
     active: true,
     illustrative: true,
@@ -83,7 +83,7 @@ export const demoEvents: ShowcaseEvent[] = [
     location: "Shah Alam",
     guests: 500,
     description:
-      "Example open-house catering featuring traditional Malaysian dishes and refreshments for guests.",
+      "A festive spread of rendang, sayur lodeh and assorted kuih for guests arriving throughout the day.",
     photo: "raya",
     active: true,
     illustrative: true,
@@ -496,7 +496,13 @@ export function normalizeState(value: State): State {
   // Refresh only untouched demo descriptions; never overwrite admin content.
   for (const event of s.events) {
     const prior = legacyShowcaseDescriptions[event.id];
-    if (event.illustrative && event.description === prior)
+    if (
+      event.illustrative &&
+      (event.description === prior ||
+        /^Example (wedding catering featuring freshly prepared Malaysian dishes served buffet-style for guests|conference lunch catering with freshly prepared mains and refreshments for attendees|open-house catering featuring traditional Malaysian dishes and refreshments for guests)\.$/.test(
+          event.description,
+        ))
+    )
       event.description = demoEvents.find(
         (e) => e.id === event.id,
       )!.description;

@@ -114,7 +114,7 @@ export function PhotoPicker({
               ? "Previous selection"
               : value.image
                 ? "Your photo · " + value.image.name
-                : "Demo · " + photoNames[selected]}
+                : "Collection · " + photoNames[selected]}
         </small>
       </div>
       <div>
@@ -156,7 +156,7 @@ export function PhotoPicker({
             ? "Uploading and checking your photo…"
             : connected
               ? "JPG, PNG or WebP · up to 15 MB. Save to apply."
-              : "Stored in this browser only. Save to apply."}
+              : "JPG, PNG or WebP · Save to apply."}
         </small>
         {error && (
           <div role="alert">
@@ -178,11 +178,11 @@ export function PhotoPicker({
               onChange({ photo: selected, image: undefined });
             }}
           >
-            Use a demo photo instead
+            Choose from the collection
           </button>
         ) : (
           <label className="demo-choice">
-            Or select a demo photo
+            Or choose from the collection
             <select
               value={selected}
               disabled={busy}
@@ -231,14 +231,13 @@ export function EventCard({
           </span>
           <span>
             <Users size={14} />
+            {event.illustrative ? "For " : ""}
             {event.guests.toLocaleString()} guests
           </span>
         </div>
         <h3>{event.title}</h3>
         <p>{event.description}</p>
-        {event.illustrative && (
-          <small className="illustrative-label">Illustrative demo event</small>
-        )}
+
         {admin && (
           <div className="row between top-space">
             <span
@@ -277,7 +276,7 @@ export function EventShowcase({
           <p className="muted">
             {compact
               ? "Food service for wedding receptions, corporate functions and open houses."
-              : "Discover examples of our food service for celebrations and large gatherings."}
+              : "Explore serving ideas for weddings, office lunches and open houses."}
           </p>
         </div>
         {compact && (
@@ -286,12 +285,6 @@ export function EventShowcase({
           </button>
         )}
       </div>
-      {visible.some((e) => e.illustrative) && (
-        <p className="showcase-note">
-          Demo portfolio — generated event photographs represent example setups,
-          not verified past bookings.
-        </p>
-      )}
       <div className="showcase-grid">
         {visible.slice(0, compact ? 3 : undefined).map((event) => (
           <EventCard key={event.id} event={event} />
@@ -478,7 +471,7 @@ export function ShowcaseManager({
                 disabled={!edit.image}
                 defaultChecked={!edit.image || edit.illustrative}
               />{" "}
-              Illustrative demo event
+              Serving inspiration
             </label>
             <button className="primary" disabled={busy || uploading}>
               Save event

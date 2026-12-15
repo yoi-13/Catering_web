@@ -59,7 +59,7 @@ import {
   type Entry,
   type Menu,
 } from "@/lib/domain";
-const KEY = "gather-v1-demo";
+
 const uid = () => crypto.randomUUID();
 const token = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) =>
@@ -91,7 +91,16 @@ const nav = [
   ["Booking calendar", CalendarDays],
   ["Customers", Users],
 ] as const;
-export default function App({ connected }: { connected: boolean }) {
+export default function App({
+  connected,
+  presentation = false,
+}: {
+  connected: boolean;
+  presentation?: boolean;
+}) {
+  const KEY = presentation ? "gather-presentation-1" : "gather-v1-demo";
+  const cartKey = presentation ? "gather-presentation-cart" : "gather-cart-v2";
+
   const [confirmOrder, setConfirmOrder] = useState<Order | null>(null);
   const [qrDraft, setQrDraft] = useState<Attachment | null | undefined>();
   const [qrUploading, setQrUploading] = useState(false);
@@ -184,11 +193,15 @@ export default function App({ connected }: { connected: boolean }) {
         else {
           const raw = localStorage.getItem(KEY);
           if (raw) setState(normalizeState(JSON.parse(raw)));
+          else if (presentation) {
+            const { presentationState } = await import("@/lib/presentation");
+            const stored = localStorage.getItem(KEY);
+            if (stored) setState(normalizeState(JSON.parse(stored)));
+            else save(presentationState());
+          }
         }
         try {
-          const saved = JSON.parse(
-            localStorage.getItem("gather-cart-v2") || "null",
-          );
+          const saved = JSON.parse(localStorage.getItem(cartKey) || "null");
           if (
             saved?.cart &&
             saved?.booking &&
@@ -218,16 +231,16 @@ export default function App({ connected }: { connected: boolean }) {
         setReady(true);
       }
     })();
-  }, [connected]);
+  }, [connected, KEY, presentation, cartKey]);
   useEffect(() => {
     if (ready)
       try {
         localStorage.setItem(
-          "gather-cart-v2",
+          cartKey,
           JSON.stringify({ booking, cart, at: Date.now() }),
         );
       } catch {}
-  }, [cart, booking, ready]);
+  }, [cart, booking, ready, cartKey]);
   useEffect(() => {
     A("");
     if (
@@ -400,7 +413,7 @@ export default function App({ connected }: { connected: boolean }) {
       await refresh(true);
     } else {
       const s = structuredClone(state);
-      mutate(s, action, data, "Demo", true);
+      mutate(s, action, data, "Admin", true);
       save(s);
     }
     setNotice("Saved successfully.");
@@ -606,7 +619,7 @@ export default function App({ connected }: { connected: boolean }) {
               <p>
                 {state.settings.bank && state.settings.account
                   ? `${state.settings.bank} · ${state.settings.account} · ${state.settings.holder}`
-                  : "Payment details have not been configured. Please wait for the administrator to confirm your order and provide instructions."}
+                  : "We’ll share payment details when we confirm your request."}
               </p>
               {o.method === "qr" && state.settings.qr && (
                 <img
@@ -636,7 +649,7 @@ export default function App({ connected }: { connected: boolean }) {
             onClick={() =>
               run(async () => {
                 await navigator.clipboard.writeText(
-                  location.origin + "/#track=" + o.token,
+                  location.origin + location.pathname + "#track=" + o.token,
                 );
                 setNotice("Private tracking link copied.");
               })
@@ -692,22 +705,6 @@ export default function App({ connected }: { connected: boolean }) {
     );
   return (
     <>
-      {(view === "admin" || view === "login") && (
-        <div
-          className={
-            "demo-strip" +
-            (view === "admin" && signed
-              ? collapsed
-                ? " admin-strip is-compact"
-                : " admin-strip"
-              : "")
-          }
-        >
-          {connected
-            ? "CONNECTED WORKSPACE · Supabase storage"
-            : "EXPERIMENTAL DEMO · Data stays in this browser · No real payments are processed"}
-        </div>
-      )}
       {confirmOrder && (
         <ConfirmPayment
           order={confirmOrder}
@@ -821,8 +818,7 @@ export default function App({ connected }: { connected: boolean }) {
             </nav>
             <div className="sidebar-bottom">
               <p>
-                <span className="online-dot" />{" "}
-                {connected ? "Shared workspace" : "Demo workspace"}
+                <span className="online-dot" /> {state.settings.company}
               </p>
               <button
                 aria-label="Open storefront"
@@ -856,7 +852,7 @@ export default function App({ connected }: { connected: boolean }) {
               <span>
                 Catering workspace <span className="muted">/ {section}</span>
               </span>
-              <span className="avatar">D</span>
+              <span className="avatar">G</span>
             </header>
             <div className="admin-content">
               <div className="page-title">
@@ -1544,8 +1540,8 @@ export default function App({ connected }: { connected: boolean }) {
                   />
                   <h4>Payment instructions</h4>
                   <p className="muted small">
-                    Use test details while experimenting. QR payments are
-                    verified manually in V2.
+                    Check the bank details and QR code before sharing them with
+                    customers.
                   </p>
                   <div className="three-col">
                     <Field
@@ -1635,9 +1631,7 @@ export default function App({ connected }: { connected: boolean }) {
                     Save settings
                   </button>
                   <p className="muted small">
-                    V2 uses MYR and Malaysian dates for booking and report
-                    cutoffs. Connected administrator credentials are configured
-                    on the server.
+                    Currency: MYR · Time zone: Kuala Lumpur (UTC+8)
                   </p>
                 </form>
               )}
@@ -1792,7 +1786,7 @@ export default function App({ connected }: { connected: boolean }) {
                         <div className="food-art">
                           <img
                             src={photoUrl(m)}
-                            alt={`${m.name} — illustrative serving suggestion`}
+                            alt={`${m.name} — serving suggestion`}
                             loading="lazy"
                             decoding="async"
                           />
@@ -2043,9 +2037,8 @@ export default function App({ connected }: { connected: boolean }) {
                         <b>{money(total)}</b>
                       </div>
                       <p className="small muted">
-                        Listed menu prices only. V1 does not calculate delivery
-                        fees or tax. Quantities are per item, separate from
-                        guest count.
+                        Food subtotal only. We’ll confirm any delivery charges
+                        with you before booking.
                       </p>
                       <button
                         className="text-button"
@@ -2130,10 +2123,11 @@ export default function App({ connected }: { connected: boolean }) {
                         }
                         await refresh(true);
                       } else if (
-                        f.username !== "demo" ||
+                        (f.username !== "demo" &&
+                          !(presentation && f.username === "admin")) ||
                         f.password !== "123456"
                       )
-                        throw Error("Use demo / 123456 to enter the demo.");
+                        throw Error("Incorrect username or password.");
                       setSigned(true);
                       setView("admin");
                     });
@@ -2141,18 +2135,15 @@ export default function App({ connected }: { connected: boolean }) {
                 >
                   <p className="eyebrow">THE GATHER WORKSPACE</p>
                   <h2>Sign in</h2>
-                  <Field label="Username" name="username" value="demo" />
+                  <Field
+                    label="Username"
+                    name="username"
+                    value={presentation ? "admin" : ""}
+                  />
                   <Field label="Password" name="password" type="password" />
                   <button className="primary full" disabled={busy}>
                     Open workspace <ArrowRight size={17} />
                   </button>
-                  {!connected && (
-                    <p className="demo-credentials">
-                      Try it out: <b>demo</b> / <b>123456</b>
-                      <br />
-                      <small>This demo is isolated to your browser.</small>
-                    </p>
-                  )}
                 </form>
               </div>
             )}
@@ -2162,7 +2153,9 @@ export default function App({ connected }: { connected: boolean }) {
               <ConciergeBell size={22} /> gather.
             </a>
             <span>{state.settings.company} · Malaysian catering</span>
-            <span>Demo website · illustrative imagery</span>
+            <span>
+              © {today().slice(0, 4)} {state.settings.company}
+            </span>
           </footer>
           {count > 0 && view === "shop" && (
             <div className="sticky-cart" aria-live="polite">

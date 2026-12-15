@@ -1,7 +1,7 @@
 import "./globals.css";
 export const metadata = {
   title: "Gather • Catering",
-  description: "Menus, memorable gatherings, and a simpler catering business.",
+  description: "Malaysian catering for weddings, corporate lunches and family gatherings.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

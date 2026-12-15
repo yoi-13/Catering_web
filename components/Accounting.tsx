@@ -87,7 +87,7 @@ export function Upload({
             ? "PNG, JPEG, WebP" +
               (kind === "receipts" ? " or PDF" : "") +
               " · Maximum 3 MB"
-            : "File uploads are available in the connected workspace."}
+            : "File attachments are unavailable."}
       </small>
       {value && (
         <div className="row top-space">
@@ -825,7 +825,7 @@ export function Accounts({
                 )}
                 {!b.lines && !b.payroll && (
                   <p className="muted small">
-                    Legacy V1 record: original approved amount retained.
+                    Original approved amount retained.
                   </p>
                 )}
                 {b.notes && <p>{b.notes}</p>}

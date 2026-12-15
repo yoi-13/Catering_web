@@ -733,9 +733,13 @@ function OrderDrawer({
                 <div>
                   <dt>Phone</dt>
                   <dd>
-                    <a href={"tel:" + o.phone.replace(/[^+0-9]/g, "")}>
-                      {o.phone}
-                    </a>
+                    {o.phone.includes("•") ? (
+                      o.phone
+                    ) : (
+                      <a href={"tel:" + o.phone.replace(/[^+0-9]/g, "")}>
+                        {o.phone}
+                      </a>
+                    )}
                   </dd>
                 </div>
                 <div>
